@@ -1,97 +1,140 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#f6f8fc">
-  <title>Motor Recipes · MindIE Motor 部署配方</title>
-  <meta name="description" content="为昇腾 A2、A3、950 选择模型、推理引擎和部署特性，获取 MindIE Motor 部署命令和中文教程。">
+  <title>Motor Recipes · MindIE Motor deployment recipes</title>
+  <meta name="description" content="Explore deployment recipes for MindIE Motor on Ascend A2, A3 and 950 with step-by-step guides in Chinese.">
   <link rel="icon" href="icons/motor.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./style.css">
-  <script type="module" src="./app.js"></script>
+  <link rel="stylesheet" href="./style.css?v=2">
+  <script type="module" src="./app.js?v=2"></script>
 </head>
 <body>
   <header>
     <div class="wrap bar">
       <a href="./" class="brand"><img src="icons/motor.svg" alt="" width="36" height="36">Motor Recipes</a>
-      <nav aria-label="主导航">
-        <a href="#" id="generator" aria-current="page">配方生成器</a>
-        <a href="#library" id="library">配方库</a>
+      <nav aria-label="Main navigation">
+        <a href="#" id="home">Models</a>
+        <a href="#library" id="library">All recipes</a>
+        <a href="#features" id="explore">Feature guide</a>
       </nav>
       <div class="links">
-        <a class="doclink" href="https://gitcode.com/Ascend/MindIE-Motor/blob/master/docs/zh/user_guide/deployment/README.md" rel="noopener" target="_blank"><span data-i="book"></span>部署文档<span data-i="external"></span></a>
+        <a class="doclink" href="https://gitcode.com/Ascend/MindIE-Motor/blob/master/docs/zh/user_guide/deployment/README.md" rel="noopener" target="_blank"><span data-i="book"></span>Docs<span data-i="external"></span></a>
         <a class="repo" href="https://gitcode.com/Ascend/MindIE-Motor" rel="noopener" target="_blank"><span data-i="git"></span>GitCode</a>
-        <i class="sep"></i><button class="square" id="theme" type="button" aria-label="切换深色模式" title="切换深色模式"><span data-i="moon"></span></button>
+        <i class="sep"></i><button class="square" id="theme" type="button" aria-label="Dark mode" title="Dark mode"><span data-i="moon"></span></button>
       </div>
     </div>
   </header>
   <main class="wrap">
-    <section class="hero">
-      <div><h1>Motor 部署配方</h1>
-        <p>选择硬件、模型和特性，生成 MindIE Motor 部署命令与中文教程。</p></div>
-      <img src="icons/processor.svg" alt="" width="600" height="180">
-    </section>
-    <noscript>请启用 JavaScript 以筛选配方和生成部署命令。</noscript>
-    <div id="builder">
-      <aside class="panel">
-        <div class="heading">
-          <h2><span data-i="sliders"></span>部署配置</h2>
-          <button type="button" id="reset" title="恢复默认配方"><span data-i="reset"></span>重置</button>
+    <noscript>Enable JavaScript to browse recipes and generate commands.</noscript>
+    <section id="landing">
+      <div class="hero">
+        <div><h1>Motor <span>Recipes</span></h1>
+          <p>Configure and deploy AI models on Ascend with MindIE Motor.</p>
+          <div id="stats"></div>
         </div>
-        <div id="fields"></div>
-        <button type="button" id="edit" class="edit"><span data-i="settings"></span><span id="paramLabel">环境参数</span><small>可选</small><span data-i="right"></span></button>
+        <img src="icons/processor.svg" alt="" width="650" height="230">
+      </div>
+      <div class="heading browser">
+        <h2>Model providers <small id="matches"></small></h2>
+        <div class="filters" id="filter">
+          <label class="search"><span data-i="search"></span><input type="search" id="find" placeholder="Search models or providers" aria-label="Search models"><kbd>/</kbd></label>
+          <select id="hardware" aria-label="Hardware"><option value="">All hardware</option><option value="A2">Ascend A2</option><option value="A3">Ascend A3</option><option value="950">Ascend 950</option></select>
+          <select id="engine" aria-label="Inference engine"><option value="">All engines</option><option>vLLM</option><option>SGLang</option></select>
+        </div>
+      </div>
+      <div id="vendors"></div>
+    </section>
+    <section id="featurePage" hidden>
+      <div class="heading"><h1>Feature guide</h1><a id="matrix" target="_blank" rel="noopener">Support matrix <span data-i="external"></span></a></div>
+      <p>Explore compatible recipes and open the Chinese setup guides. Test custom combinations in your environment.</p>
+      <div id="featureIndex"></div>
+    </section>
+    <div id="builder" hidden>
+      <aside id="rail">
+        <a href="#" class="back"><span data-i="back"></span>All providers</a>
+        <label class="search"><span data-i="search"></span><input type="search" id="modelSearch" placeholder="Search models" aria-label="Filter models"><kbd>/</kbd></label>
+        <div id="models"></div>
       </aside>
       <div class="output">
-        <section class="panel result" aria-label="生成的部署配方">
+        <div id="sticky">
           <div class="summary">
             <div id="name" aria-live="polite"></div>
             <div class="actions">
-              <a href="#" id="source" rel="noopener" target="_blank" class="bordered" title="在 GitCode 查看原始配置"><span data-i="file"></span>原始配置<span data-i="external"></span></a>
-              <button class="bordered" id="share" type="button" title="复制当前配方链接" aria-label="复制当前配方链接"><span data-i="share"></span></button>
+              <button id="switchModel" class="bordered" type="button"><span data-i="grid"></span>Models</button>
+              <a id="source" rel="noopener" target="_blank" class="bordered" title="View original configuration"><span data-i="file"></span>Source<span data-i="external"></span></a>
+              <button class="bordered" id="share" type="button" title="Copy recipe link" aria-label="Copy recipe link"><span data-i="share"></span></button>
             </div>
           </div>
+          <div id="jump">
+            <button data-go="config">Configuration</button><button data-go="options">Features <b id="num"></b></button>
+            <button data-go="guide">Deployment guide</button>
+            <button data-go="result" class="primary"><span data-i="terminal"></span>Commands</button>
+          </div>
+        </div>
+        <section class="panel" id="config">
+          <div class="heading"><h2><span data-i="sliders"></span>Configuration</h2>
+            <div class="actions">
+              <button type="button" id="edit"><span data-i="settings"></span><span id="paramLabel">Environment</span></button>
+              <button type="button" id="reset"><span data-i="reset"></span>Reset</button>
+            </div>
+          </div>
+          <div id="fields"></div>
           <div id="meta"></div>
+        </section>
+        <section class="panel" id="options">
+          <div class="heading"><h2><span data-i="layers"></span>Features</h2>
+            <a href="#features">View guide<span data-i="right"></span></a>
+          </div>
+          <div id="featureGrid"></div>
+          <div id="changes"></div>
+        </section>
+        <section class="panel result" id="result" aria-label="Generated recipe">
+          <div class="heading"><h2><span data-i="terminal"></span>Deployment commands</h2><button data-go="config"><span data-i="sliders"></span>Configure</button></div>
+          <p id="summary"></p>
           <div id="terminal">
             <div class="toolbar">
-              <div id="tabs" aria-label="命令分组"></div>
+              <div id="tabs" aria-label="Command steps"></div>
               <div class="tools"><button id="copy" type="button"></button>
-              <button type="button" class="square" id="expand" aria-label="展开命令" title="展开命令"><span data-i="expand"></span></button></div>
+              <button type="button" class="square" id="expand" aria-label="Expand commands" title="Expand commands"><span data-i="expand"></span></button></div>
             </div>
-            <div id="notice" hidden>Docker 命令需要分服务器执行，请在上方选择步骤后复制。</div>
-            <pre id="code" tabindex="0" aria-label="Bash 部署命令"><code></code></pre>
+            <div id="notice" hidden>Run each step on the indicated host. Select a step to copy its commands.</div>
+            <pre id="code" tabindex="0" aria-label="Bash commands"><code></code></pre>
           </div>
-          <div class="footnote"><span data-i="info"></span><span id="hint"></span><button type="button" id="download"><span data-i="download"></span>下载脚本</button></div>
+          <div class="footnote"><span data-i="info"></span><span id="hint"></span><button type="button" id="download"><span data-i="download"></span>Download script</button></div>
         </section>
-        <section class="panel guide">
-          <div class="heading"><h2><span data-i="book"></span>部署教程</h2>
-            <a id="guideLink" href="#" rel="noopener" target="_blank">查看文档<span data-i="external"></span></a></div>
-          <ol id="tutorial"></ol>
-          <div class="references" id="references"></div>
+        <section class="panel guide" id="guide">
+          <div class="heading"><h2><span data-i="book"></span>Deployment guide</h2>
+            <a id="guideLink" href="#" rel="noopener" target="_blank">Read docs<span data-i="external"></span></a></div>
+          <ol id="tutorial" lang="zh-CN"></ol>
+          <div id="featureNotes" lang="zh-CN"></div><div class="references" id="references"></div>
         </section>
       </div>
     </div>
     <section class="panel catalog" id="collection" hidden>
-      <div class="heading"><h2><span data-i="grid"></span>配方库 <small id="count"></small></h2>
+      <div class="heading"><h2><span data-i="grid"></span>All recipes <small id="count"></small></h2>
         <div id="searchbar">
-          <label class="search"><span data-i="search"></span><input id="query" type="search" placeholder="搜索模型、厂商或特性" aria-label="搜索配方"></label>
-          <select id="filterHw" aria-label="筛选硬件"><option value="">全部硬件</option><option>A2</option><option>A3</option><option>950</option></select>
-          <select id="filterFeature" aria-label="筛选部署特性"><option value="">全部特性</option></select>
-          <select id="filterStatus" aria-label="适配状态"><option value="">全部状态</option><option value="ready">已适配</option><option value="example">仓库示例</option></select>
+          <label class="search"><span data-i="search"></span><input id="query" type="search" placeholder="Search models or templates" aria-label="Search recipes"></label>
+          <select id="filterHw" aria-label="Filter hardware"><option value="">All hardware</option><option>A2</option><option>A3</option><option>950</option></select>
+          <select id="filterFeature" aria-label="Filter templates"><option value="">All templates</option></select>
+          <select id="filterStatus" aria-label="Support status"><option value="">All statuses</option><option value="ready">Supported</option><option value="example">Example</option></select>
         </div>
       </div>
-      <p>“已适配”来自 Motor 部署文档中标为“已完成”的配置。“仓库示例”提供额外的特性或引擎配置，请在目标环境中验证。</p>
+      <p>Supported recipes are marked as complete in the Motor deployment guide. Repository examples need verification on your hardware.</p>
       <div id="cards"></div>
     </section>
     <footer><span>Motor Recipes</span><span id="version"></span></footer>
   </main>
+  <dialog id="more"><button class="square" aria-label="Close" onclick="this.parentElement.close()"><span data-i="close"></span></button><div id="detail" lang="zh-CN"></div></dialog>
   <dialog id="params" aria-labelledby="paramsTitle">
     <form id="settings">
-      <div class="heading"><h2 id="paramsTitle">环境参数</h2><button type="button" class="square close" aria-label="关闭"><span data-i="close"></span></button></div>
-      <p>可预填本配方的参数，留空时由终端询问。参数仅用于当前页面，分享链接不含参数。请勿填写凭据。</p>
-      <label>Motor 镜像<input name="image" autocomplete="off" placeholder="镜像地址与标签" pattern="[^\s]+" title="镜像名不能包含空格"></label>
-      <label id="encodeField">Encode 镜像<input name="encode" autocomplete="off" placeholder="Encoder-only 镜像地址与标签" pattern="[^\s]+"></label>
-      <label>模型权重目录<input name="weights" autocomplete="off" placeholder="/mnt/weights/model" pattern="/.+" title="请输入以 / 开头的绝对路径"></label>
-      <div class="formBtns"><button class="bordered" type="reset">清空</button><button class="primary" type="submit">应用参数</button></div>
+      <div class="heading"><h2 id="paramsTitle">Environment</h2><button type="button" class="square close" aria-label="Close"><span data-i="close"></span></button></div>
+      <p>Leave fields blank to enter values in the terminal. Shared links exclude these values. Do not enter credentials.</p>
+      <label>Motor image<input name="image" autocomplete="off" placeholder="Image and tag" pattern="[^\s]+" title="Use an image name without spaces"></label>
+      <label id="encodeField">Encoder image<input name="encode" autocomplete="off" placeholder="Encoder-only image and tag" pattern="[^\s]+"></label>
+      <label>Model weights directory<input name="weights" autocomplete="off" placeholder="/mnt/weights/model" pattern="/.+" title="Enter an absolute path starting with /"></label>
+      <div class="formBtns"><button class="bordered" type="reset">Clear</button><button class="primary" type="submit">Apply</button></div>
     </form>
   </dialog>
   <div id="toast" role="status" hidden></div>
