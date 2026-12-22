@@ -40,8 +40,8 @@ nav a[aria-current=page]::after{content:"";position:absolute;height:3px;bottom:0
 .heading,.summary,.toolbar,.footnote,footer,.formBtns{justify-content:space-between}
 h2{font-size:19px;font-weight:650;line-height:1.4;gap:10px;letter-spacing:-.25px}
 h2 svg{width:21px;height:21px;color:var(--accent);stroke-width:2}
-#reset,.heading a,.guide li button{font-size:13px;color:var(--muted);gap:5px}
-#reset:hover,.heading a:hover,.guide li button:hover{color:var(--accent)}
+#reset,.heading a,#download,.guide li button{font-size:13px;color:var(--muted);gap:5px}
+#reset:hover,.heading a:hover,#download:hover,.guide li button:hover{color:var(--accent)}
 #reset svg,#download svg,.guide li button svg{width:16px;height:16px}
 .field>span,label{display:block;font-size:14px;font-weight:550;color:var(--body)}
 select,input,.bordered,.primary{background:var(--paper);border:1px solid var(--edge);border-radius:8px;padding:0 12px;min-width:0;font-size:14px}
@@ -72,34 +72,33 @@ small{color:var(--muted);font-weight:400;font-size:12px}
 #meta svg{width:15px;height:15px;color:var(--muted)}
 #terminal{background:#111b2e;border-radius:12px;overflow:hidden;scroll-margin:24px;color:#e3ebf9;min-width:0;border:1px solid #1e2b43}
 .toolbar{background:#1b273c;height:51px;border-bottom:1px solid #2b3952;padding:0 14px 0 20px;gap:14px}
-#host{max-width:100%;width:auto;margin-bottom:12px;height:34px;font-size:13px}
-#run{display:flex;align-items:center;gap:12px;padding:15px 16px 15px 20px;border-radius:10px;background:#111b2e;color:#f2f6ff}
-#run:before{content:"$";font:600 16px Consolas,monospace;color:#76e2be;user-select:none}
-#code{flex:1;overflow-wrap:anywhere;font:14px/1.65 "SFMono-Regular",Consolas,"Liberation Mono",monospace}
-#filename{font-size:13px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#tabs,.tools{height:100%;display:flex;align-items:center}
+#tabs{overflow-x:auto;scrollbar-width:none;gap:24px;min-width:0}
+#tabs button{height:100%;color:#afbdd3;font-size:13px;font-weight:500;position:relative}
+#tabs button:hover,#tabs button[aria-pressed=true]{color:white}
+#tabs button[aria-pressed=true]:after{content:"";position:absolute;inset:auto 0 0;background:#6897ff;height:2.5px;border-radius:3px 3px 0 0}
+#tabs select{background:#25344d;border-color:#40516d;color:white;height:33px}
 .tools{gap:10px;flex-shrink:0}
-#copy,#copyScript{border:1px solid #485571;background:#2a3952;color:#f1f5ff;font-size:12.5px;height:30px;padding:0 10px;border-radius:6px}
-#copy svg,#copyScript svg{width:15px;height:15px}
+#copy{border:1px solid #485571;background:#2a3952;color:#f1f5ff;font-size:12.5px;height:30px;padding:0 10px;border-radius:6px}
+#copy svg{width:15px;height:15px}
 #expand{color:#c4d0e3;width:26px;height:30px}
 #expand svg{width:16px;height:16px}
-#expand:hover,#copy:hover,#copyScript:hover{background:#3a4d6b;color:white}
-#terminal:not(.expanded){margin-top:14px}
-#script{padding:17px 0 20px;overflow:auto;height:350px;tab-size:4;scrollbar-color:#45536c transparent;scrollbar-width:thin}
-#script:focus-visible{outline-offset:-3px}
-#script code{display:block;width:max-content;min-width:100%;padding-right:20px;font:13.5px/1.86 "SFMono-Regular",Consolas,"Liberation Mono",monospace}
+#expand:hover,#copy:hover{background:#3a4d6b;color:white}
+#notice{padding:8px 19px;font-size:13px;color:#ffe2aa;background:#3d352c}
+#code{padding:17px 0 20px;overflow:auto;height:350px;tab-size:4;scrollbar-color:#45536c transparent;scrollbar-width:thin}
+#code:focus-visible{outline-offset:-3px}
+#code code{display:block;width:max-content;min-width:100%;padding-right:20px;font:13.5px/1.86 "SFMono-Regular",Consolas,"Liberation Mono",monospace}
 .line:before{content:attr(data-line);display:inline-block;min-width:30px;text-align:right;color:#72829d;font-size:12px;margin:0 20px 0 7px;user-select:none}
 .comment{color:#92a6c5}.cmd{color:#83bdff}.option{color:#b8a6ff}.string{color:#9de7c3}.var{color:#ffd08b}
 .lock{overflow:hidden}
 #terminal.expanded{position:fixed;inset:5%;z-index:5;display:flex;flex-direction:column;box-shadow:0 0 0 100vmax #040a17bf}
 .expanded .toolbar{flex:none}
-.expanded #script{height:auto;flex:auto}
+.expanded #code{height:auto;flex:auto}
 .footnote{padding:15px 0 0;gap:7px;color:var(--muted);font-size:13px}
 .footnote>svg{width:16px;height:16px}
-#download{background:#225dea;color:white;font-size:13px;padding:7px 13px;border-radius:7px;font-weight:550}
-#download:hover{background:#174cc9}
-#inspect{margin-left:auto}
-.heading a,#inspect{color:var(--accent)}
-.heading a:hover,#inspect:hover{text-decoration:underline}
+#download{margin-left:auto}
+.heading a,#download{color:var(--accent)}
+.heading a:hover,#download:hover{text-decoration:underline}
 .guide details{position:relative;margin-top:10px;font-size:13px}
 .guide summary{color:var(--accent);cursor:pointer;width:fit-content}
 .guide details button{position:absolute;top:0;right:0}
@@ -324,6 +323,7 @@ main:has(#builder:not([hidden])),header:has(+ main #builder:not([hidden])) .bar{
   #models a{padding-left:6px}
   #name h2{font-size:20px}
   .actions{gap:10px}
+  #tabs{gap:15px}
   .filters input{width:247px}
 }
 @media(max-width:915px){
@@ -384,9 +384,10 @@ main:has(#builder:not([hidden])),header:has(+ main #builder:not([hidden])) .bar{
   #searchbar select:last-child,.catalog .search{grid-column:1/-1}
   .filters{display:grid;grid-template-columns:1fr 1fr;gap:8px}
   .filters label{grid-column:1/-1}
+  #tabs select{max-width:100%;padding:0 3px;font-size:12px}
   .toolbar{gap:7px;padding-inline:10px}
-  #run{padding:12px;gap:8px}
-  #code,#script code{font-size:12px}
+  #tabs{gap:14px}
+  #code code{font-size:12px}
   #terminal.expanded{inset:2%}
 }
 @media(max-width:570px){
@@ -428,8 +429,13 @@ main:has(#builder:not([hidden])),header:has(+ main #builder:not([hidden])) .bar{
   .tile [data-info]{width:24px}
   .backend{padding:10px}
   .footnote{font-size:12px}
-  #download{font-size:12px;padding:6px 9px}
-  #run:before,#copy svg{display:none}
+  #download{width:100%;margin:5px 0}
+  .toolbar{flex-wrap:wrap;height:auto;row-gap:0;padding-top:6px}
+  .tools{width:100%;height:34px}
+  .tools:before{content:"Bash";margin-right:auto;color:#afbdd3;font-size:12px}
+  #tabs{order:1;flex-basis:100%;height:42px;justify-content:space-between;gap:6px}
+  #tabs button{font-size:12px}
+  #tabs select{width:100%}
   .guide details summary{font-size:12px}
   #tutorial li>div{align-items:start;gap:6px}
   #tutorial h3{font-size:14px}

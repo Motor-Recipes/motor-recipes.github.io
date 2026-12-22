@@ -1,5 +1,5 @@
 import {recipes,commit} from './catalog.js';
-import {capacity,docs,deployment,source,steps,upstream} from './commands.js?v=3';
+import {capacity,docs,script,source,steps,upstream} from './commands.js?v=4';
 import {icon,logo} from './ui-icons.js?v=2';
 import {groups,features,caches,context,reason,target,toggle,queryFor,setBackend,effective,effects,itemById,
   deploymentModes,deploymentMode,baseRecipe} from './features.js?v=3';
@@ -9,7 +9,7 @@ const escape = text => text.replaceAll('&','&amp;').replaceAll('<','&lt;').repla
 const unique = (items,key) => [...new Set(items.map(r => r[key]))];
 let ctx;
 const defaults = recipes.find(r => r.path==='vllm/models/deepseek_v4.1_flash/A3');
-let current = defaults, platform = 'Kubernetes', params = {}, plan, bundle, timer;
+let current = defaults, platform = 'Kubernetes', params = {}, plan, selected = -1, raw, timer;
 const permalink = (recipe,mode='Kubernetes') => '#'+(mode==='Docker'?'docker/':'k8s/')+recipe.path;
 const status = r => r.ready
   ? `<span class="badge" title="Marked complete in Motor documentation">${icon('checked')}Supported</span>`
@@ -256,7 +256,6 @@ function render(){
   const docker=platform==='Docker';
   const custom=!!queryFor(ctx);
   plan=steps(r,platform,params,ctx);
-  bundle=deployment(r,plan);
   $('models').innerHTML=modelList($('modelSearch').value);
   config();
   grid();
@@ -277,10 +276,10 @@ function render(){
   $('summary').textContent=[r.model,'Ascend '+r.hw,r.engine,platform,template(r.feature),plural(npu,'NPU'),plural(ctx.on.size,'feature')].join('  ·  ');
   $('featureNotes').innerHTML=`<h3>Feature setup</h3>${custom?'<p>当前组合在原始模板上修改了特性，请在目标环境中预演并验证兼容性。</p>':''}`+
     mods.map(i=>`<div><b>${i.title}</b> ${link('Tutorial',docUrl(i))}<p>${i.guide||i.desc}</p></div>`).join('');
-  $('hint').textContent = docker?'Place the same script on each host. Run the steps in order on the indicated hosts.':'Download the script to your deployment host and run the command from that directory.';
+  $('hint').textContent = docker?'Run steps 1–3 in one Bash session on Host 1. Use separate terminals for each role.':'Run all commands or copy each step in order in the same Bash session.';
   $('guideLink').href = docs+'/deployment/'+(docker?'README.md#docker-pd-disaggregation':'k8s/README.md');
   $('tutorial').innerHTML = plan.map((step,i) => `<li>
-    <div><h3>${step.title}</h3>${step.arg!==undefined?`<button type="button" data-arg="${step.arg}">${icon('terminal')}Show command</button>`:''}</div>
+    <div><h3>${step.title}</h3>${!step.optional?`<button type="button" data-step="${i}">${icon('terminal')}Commands</button>`:''}</div>
     <p>${step.body}</p>
     ${step.optional?`<details><summary>Optional commands</summary>
       <button type="button" data-copy="${i}">${icon('copy')}Copy</button>
@@ -294,11 +293,11 @@ function render(){
   ];
   if (r.e[0]) refs.unshift(link('EPD guide',source(r).split('/epd_')[0].replace('/tree/','/blob/')+'/README.md'));
   $('references').innerHTML = refs.join('');
-  $('host').hidden=!docker;
-  $('host').replaceChildren(...bundle.commands.map(({title,arg},i)=>
-    new Option(`${i+1}. ${arg==='setup'?'Host 1 · Setup':hostLabel(title)}`,arg)));
-  displayCommand();
-  showScript(false);
+  const required=plan.filter(step=>!step.optional);
+  $('tabs').innerHTML = docker ?
+    `<select aria-label="Host and step"><option value="-1">All commands</option>${required.map((step,i)=>`<option value="${i}">${i+1}. ${step.group||hostLabel(step.title)}</option>`).join('')}</select>` :
+    ['All commands',...required.map(step=>step.group)].map((label,i)=>`<button type="button" data-tab="${i-1}">${label}</button>`).join('');
+  display(-1);
   markSection();
 }
 
@@ -327,33 +326,38 @@ function highlight(line) {
     return `<span class="${style}">${escape(part)}</span>`;
   }).join('');
 }
-function displayCommand() {
-  $('code').textContent=bundle.commands[$('host').selectedIndex].command;
+function display(index) {
+  selected = index;
+  const all=index===-1;
+  $('tabs').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',Number(b.dataset.tab)===index));
+  const selector = $('tabs').querySelector('select');
+  if (selector) selector.value=String(index);
+  const multiple = platform==='Docker' && all;
+  $('notice').hidden = !multiple;
+  $('copy').hidden = multiple;
+  $('copy').innerHTML = icon('copy')+(all?'Copy all':'Copy');
+  $('download').innerHTML = icon('download')+(platform==='Docker'?'Download checklist':'Download script');
+  raw = script(plan,index);
+  $('code').firstElementChild.innerHTML = raw.split('\n').map((line,i)=>`<span class="line" data-line="${i+1}">${highlight(line)}</span>`).join('\n');
+  $('code').scrollTop = $('code').scrollLeft = 0;
 }
-$('host').onchange=displayCommand;
-function showScript(open) {
-  $('terminal').hidden=!open;
-  $('inspect').setAttribute('aria-expanded',open);
-  $('inspect').textContent=open?'Hide script':'View script';
-  $('script').firstElementChild.innerHTML=open?bundle.content.trimEnd().split('\n').map((line,i)=>
-    `<span class="line" data-line="${i+1}">${highlight(line)}</span>`).join('\n'):'';
-  $('filename').textContent=bundle.name;
-  $('script').scrollTop=$('script').scrollLeft=0;
-}
-$('inspect').onclick=()=>showScript($('terminal').hidden);
+$('tabs').onclick = event => {
+  const tab = event.target.closest('button');
+  if(tab) display(Number(tab.dataset.tab));
+};
+$('tabs').onchange = event => display(Number(event.target.value));
 $('tutorial').onclick = event => {
   const button = event.target.closest('button');
   if(!button) return;
   if(button.dataset.copy!==undefined) return copy(plan[button.dataset.copy].code,'Commands copied');
-  $('host').value=button.dataset.arg;
-  displayCommand();
-  $('result').scrollIntoView({block:'start'});
-  $('copy').focus({preventScroll:true});
+  display(Number(button.dataset.step));
+  $('terminal').scrollIntoView({block:'start'});
+  $('tabs').querySelector('button[aria-pressed=true],select')?.scrollIntoView({block:'nearest',inline:'nearest'});
 };
 function expand(on) {
   $('terminal').classList.toggle('expanded',on);
   $('expand').innerHTML = icon(on?'shrink':'expand');
-  $('expand').title = on?'Collapse script':'Expand script';
+  $('expand').title = on?'Collapse commands':'Expand commands';
   $('expand').setAttribute('aria-label',$('expand').title);
   document.body.classList.toggle('lock',on);
 }
@@ -369,14 +373,15 @@ async function copy(text,success) {
   }
   toast(success);
 }
-$('copy').onclick = () => copy($('code').textContent,'Command copied');
-$('copyScript').onclick = () => copy(bundle.content,'Script copied');
+$('copy').onclick = () => copy(raw,selected===-1?'Commands copied':'Step copied');
 $('share').onclick = () => copy(new URL(href(ctx),location.href).href,'Recipe link copied without environment values');
 $('download').onclick = () => {
-  const url=URL.createObjectURL(new Blob([bundle.content],{type:'text/plain;charset=utf-8'}));
+  const list=platform==='Docker';
+  const content=(list?'':'#!/usr/bin/env bash\n')+script(plan)+'\n';
+  const url=URL.createObjectURL(new Blob([content],{type:'text/plain;charset=utf-8'}));
   const a=document.createElement('a');
   a.href=url;
-  a.download=bundle.name;
+  a.download=`${current.model}-${current.hw}-${current.engine}-${template(current.feature)}-${platform}.${list?'txt':'sh'}`;
   a.click(); setTimeout(()=>URL.revokeObjectURL(url),1000);
 };
 
@@ -409,7 +414,7 @@ function library() {
 }
 $('searchbar').oninput = library;
 function hostLabel(label) {
-  return label.replace('服务器','Host').replace(' 至 ','–')
+  return label.replace('服务器','Host').replace(' 至 ','–').replace('核对部署计划','Review plan')
     .replace('同步配置','Sync configuration').replace('启动管理面','Start controller')
     .replace('启动 KV 缓存池','Start KV store')
     .replace('（',' (').replace('）',')');

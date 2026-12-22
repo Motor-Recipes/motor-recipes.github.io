@@ -7,8 +7,8 @@
   <title>Motor Recipes · MindIE Motor deployment recipes</title>
   <meta name="description" content="Explore deployment recipes for MindIE Motor on Ascend A2, A3 and 950 with step-by-step guides in Chinese.">
   <link rel="icon" href="icons/motor.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./style.css?v=3">
-  <script type="module" src="./app.js?v=3"></script>
+  <link rel="stylesheet" href="./style.css?v=4">
+  <script type="module" src="./app.js?v=4"></script>
 </head>
 <body>
   <header>
@@ -91,25 +91,18 @@
           <div id="changes"></div>
         </section>
         <section class="panel result" id="result" aria-label="Generated recipe">
-          <div class="heading"><h2><span data-i="terminal"></span>Deployment commands</h2>
-            <button type="button" id="download"><span data-i="download"></span>Download script</button>
-          </div>
+          <div class="heading"><h2><span data-i="terminal"></span>Deployment commands</h2><button data-go="config"><span data-i="sliders"></span>Configure</button></div>
           <p id="summary"></p>
-          <select id="host" aria-label="Host and step" hidden></select>
-          <div id="run">
-            <code id="code" aria-live="polite"></code>
-            <button id="copy" type="button"><span data-i="copy"></span>Copy</button>
-          </div>
-          <div class="footnote"><span data-i="info"></span><span id="hint"></span>
-            <button type="button" id="inspect" aria-controls="terminal" aria-expanded="false">View script</button>
-          </div>
-          <div id="terminal" hidden>
-            <div class="toolbar"><span id="filename"></span>
-              <div class="tools"><button id="copyScript" type="button"><span data-i="copy"></span>Copy script</button>
-              <button type="button" class="square" id="expand" aria-label="Expand script" title="Expand script"><span data-i="expand"></span></button></div>
+          <div id="terminal">
+            <div class="toolbar">
+              <div id="tabs" aria-label="Command steps"></div>
+              <div class="tools"><button id="copy" type="button"></button>
+              <button type="button" class="square" id="expand" aria-label="Expand commands" title="Expand commands"><span data-i="expand"></span></button></div>
             </div>
-            <pre id="script" tabindex="0" aria-label="Deployment script"><code></code></pre>
+            <div id="notice" hidden>Run each step on the indicated host. Select a step to copy its commands.</div>
+            <pre id="code" tabindex="0" aria-label="Bash commands"><code></code></pre>
           </div>
+          <div class="footnote"><span data-i="info"></span><span id="hint"></span><button type="button" id="download"><span data-i="download"></span>Download script</button></div>
         </section>
         <section class="panel guide" id="guide">
           <div class="heading"><h2><span data-i="book"></span>Deployment guide</h2>

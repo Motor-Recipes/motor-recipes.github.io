@@ -28,22 +28,16 @@ export function dockerSteps(r) {
   const steps = [
     {
       title: '服务器 1 · 核对部署计划',
-      body: `setup 最后会显示部署计划。为 ${r.model} 准备 ${count} 台 ${r.hw} 服务器，每台运行一个推理容器。核对预览中的节点数与角色。后续命令沿用原始实例划分，修改过拓扑时以预览为准。各机需有新目录的创建权限，已有 ${root} 时请先检查，避免覆盖。`,
-      code: `(
-set -eu
-umask 077
-test -f docker_deploy.py
-docker image inspect "$IMAGE" >/dev/null
-test -d "$WEIGHTS"
+      body: `在服务器 1 的原终端中执行。为 ${r.model} 准备 ${count} 台 ${r.hw} 服务器，每台运行一个推理容器。核对预览中的节点数与角色。后续命令沿用原始实例划分，修改过拓扑时以预览为准。各机需有新目录的创建权限，已有 ${root} 时请先检查，避免覆盖。`,
+      code: `umask 077
 mkdir ${root}
 mkdir ${root}/config
 cp -a "$PWD" ${root}/deployer
 cp "$CFG/user_config.json" "$CFG/env.json" ${root}/config/
-${deploy} --show-commands
-)`,
+${deploy} --show-commands`,
     },
     {
-      arg: 'sync', title: count === 2 ? '服务器 2 · 同步配置' : `服务器 2 至 ${count} · 同步配置`,
+      title: count === 2 ? '服务器 2 · 同步配置' : `服务器 2 至 ${count} · 同步配置`,
       body: '在其余每台宿主机上分别执行一次，使用有读取权限的 SSH 账号。先确保各机安装了部署脚本依赖，已加载同名镜像，并按配置在相同路径准备好权重、证书与密钥。只从可信的服务器 1 拉取脚本和配置，核对 SSH 主机指纹。全部同步成功后再启动。',
       code: `(
 set -eu
@@ -52,26 +46,17 @@ read -rp "服务器 1 SSH 地址（用户@主机）：" SRC
 : "\${SRC:?请填写 SSH 地址}"
 mkdir ${root}
 scp -r -- "$SRC:${root}/deployer" "$SRC:${root}/config" ${root}/
-python3 - <<'PY'
-import json, os, subprocess
-with open('${root}/config/user_config.json') as f:
-    cfg = json.load(f)['motor_deploy_config']
-subprocess.run(['docker', 'image', 'inspect', cfg['image_name']],
-               check=True, stdout=subprocess.DEVNULL)
-if not os.path.isdir(cfg['weight_mount_path']):
-    raise SystemExit('请检查本机权重挂载路径')
-PY
 )`,
     },
     {
-      arg: 'ctrl', title: '服务器 1 · 启动管理面',
+      title: '服务器 1 · 启动管理面',
       body: '先启动 Coordinator 和 Controller。执行 ip -4 route get 对端IP，取 src 后的本机地址和 dev 后的网卡名。各角色均在宿主机前台运行，请保留终端，后续每个角色另开一个终端。',
       code: launch(1, 'ctrl', 'coordinator,controller', null, r.kv),
     },
   ];
   if (r.kv) {
     steps.push({
-      arg: 'kvs', title: '服务器 1 · 启动 KV 缓存池',
+      title: '服务器 1 · 启动 KV 缓存池',
       body: '该配置启用了 KV 缓存池。在服务器 1 的新终端中启动 kv_store，使用与管理面相同的业务 IP 和网卡。',
       code: launch(1, 'kvs', 'kv_store', null, true),
     });
@@ -88,7 +73,7 @@ PY
           ? '在新终端中使用管理面的 IP 和网卡。'
           : '填写本机业务 IP、网卡和服务器 1 的业务 IP。';
         steps.push({
-          arg: name, title: `服务器 ${host} · ${role} ${instance}${part}`,
+          title: `服务器 ${host} · ${role} ${instance}${part}`,
           body: `容器 motor-${name} 使用 ${cards} 张 NPU。${address}${pods > 1 ? '同一实例的各节点共用实例名，请启动全部分片，无需等待单个分片就绪。' : ''}`,
           code: launch(host, name, role.toLowerCase(), instance, r.kv),
         });
