@@ -1,1 +1,99 @@
-<!doctype html><html><head><meta charset="utf-8"><title></title></head><body></body></html>
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f6f8fc">
+  <title>Motor Recipes · MindIE Motor 部署配方</title>
+  <meta name="description" content="为昇腾 A2、A3、950 选择模型、推理引擎和部署特性，获取 MindIE Motor 部署命令和中文教程。">
+  <link rel="icon" href="icons/motor.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <header>
+    <div class="wrap bar">
+      <a href="./" class="brand"><img src="icons/motor.svg" alt="" width="36" height="36">Motor Recipes</a>
+      <nav aria-label="主导航">
+        <a href="#" id="generator" aria-current="page">配方生成器</a>
+        <a href="#library" id="library">配方库</a>
+      </nav>
+      <div class="links">
+        <a class="doclink" href="https://gitcode.com/Ascend/MindIE-Motor/blob/master/docs/zh/user_guide/deployment/README.md" rel="noopener" target="_blank"><span data-i="book"></span>部署文档<span data-i="external"></span></a>
+        <a class="repo" href="https://gitcode.com/Ascend/MindIE-Motor" rel="noopener" target="_blank"><span data-i="git"></span>GitCode</a>
+        <i class="sep"></i><button class="square" id="theme" type="button" aria-label="切换深色模式" title="切换深色模式"><span data-i="moon"></span></button>
+      </div>
+    </div>
+  </header>
+  <main class="wrap">
+    <section class="hero">
+      <div><h1>Motor 部署配方</h1>
+        <p>选择硬件、模型和特性，生成 MindIE Motor 部署命令与中文教程。</p></div>
+      <img src="icons/processor.svg" alt="" width="600" height="180">
+    </section>
+    <noscript>请启用 JavaScript 以筛选配方和生成部署命令。</noscript>
+    <div id="builder">
+      <aside class="panel">
+        <div class="heading">
+          <h2><span data-i="sliders"></span>部署配置</h2>
+          <button type="button" id="reset" title="恢复默认配方"><span data-i="reset"></span>重置</button>
+        </div>
+        <div id="fields"></div>
+        <button type="button" id="edit" class="edit"><span data-i="settings"></span><span id="paramLabel">环境参数</span><small>可选</small><span data-i="right"></span></button>
+      </aside>
+      <div class="output">
+        <section class="panel result" aria-label="生成的部署配方">
+          <div class="summary">
+            <div id="name" aria-live="polite"></div>
+            <div class="actions">
+              <a href="#" id="source" rel="noopener" target="_blank" class="bordered" title="在 GitCode 查看原始配置"><span data-i="file"></span>原始配置<span data-i="external"></span></a>
+              <button class="bordered" id="share" type="button" title="复制当前配方链接" aria-label="复制当前配方链接"><span data-i="share"></span></button>
+            </div>
+          </div>
+          <div id="meta"></div>
+          <div id="terminal">
+            <div class="toolbar">
+              <div id="tabs" aria-label="命令分组"></div>
+              <div class="tools"><button id="copy" type="button"></button>
+              <button type="button" class="square" id="expand" aria-label="展开命令" title="展开命令"><span data-i="expand"></span></button></div>
+            </div>
+            <div id="notice" hidden>Docker 命令需要分服务器执行，请在上方选择步骤后复制。</div>
+            <pre id="code" tabindex="0" aria-label="Bash 部署命令"><code></code></pre>
+          </div>
+          <div class="footnote"><span data-i="info"></span><span id="hint"></span><button type="button" id="download"><span data-i="download"></span>下载脚本</button></div>
+        </section>
+        <section class="panel guide">
+          <div class="heading"><h2><span data-i="book"></span>部署教程</h2>
+            <a id="guideLink" href="#" rel="noopener" target="_blank">查看文档<span data-i="external"></span></a></div>
+          <ol id="tutorial"></ol>
+          <div class="references" id="references"></div>
+        </section>
+      </div>
+    </div>
+    <section class="panel catalog" id="collection" hidden>
+      <div class="heading"><h2><span data-i="grid"></span>配方库 <small id="count"></small></h2>
+        <div id="searchbar">
+          <label class="search"><span data-i="search"></span><input id="query" type="search" placeholder="搜索模型、厂商或特性" aria-label="搜索配方"></label>
+          <select id="filterHw" aria-label="筛选硬件"><option value="">全部硬件</option><option>A2</option><option>A3</option><option>950</option></select>
+          <select id="filterFeature" aria-label="筛选部署特性"><option value="">全部特性</option></select>
+          <select id="filterStatus" aria-label="适配状态"><option value="">全部状态</option><option value="ready">已适配</option><option value="example">仓库示例</option></select>
+        </div>
+      </div>
+      <p>“已适配”来自 Motor 部署文档中标为“已完成”的配置。“仓库示例”提供额外的特性或引擎配置，请在目标环境中验证。</p>
+      <div id="cards"></div>
+    </section>
+    <footer><span>Motor Recipes</span><span id="version"></span></footer>
+  </main>
+  <dialog id="params" aria-labelledby="paramsTitle">
+    <form id="settings">
+      <div class="heading"><h2 id="paramsTitle">环境参数</h2><button type="button" class="square close" aria-label="关闭"><span data-i="close"></span></button></div>
+      <p>可预填本配方的参数，留空时由终端询问。参数仅用于当前页面，分享链接不含参数。请勿填写凭据。</p>
+      <label>Motor 镜像<input name="image" autocomplete="off" placeholder="镜像地址与标签" pattern="[^\s]+" title="镜像名不能包含空格"></label>
+      <label id="encodeField">Encode 镜像<input name="encode" autocomplete="off" placeholder="Encoder-only 镜像地址与标签" pattern="[^\s]+"></label>
+      <label>模型权重目录<input name="weights" autocomplete="off" placeholder="/mnt/weights/model" pattern="/.+" title="请输入以 / 开头的绝对路径"></label>
+      <div class="formBtns"><button class="bordered" type="reset">清空</button><button class="primary" type="submit">应用参数</button></div>
+    </form>
+  </dialog>
+  <div id="toast" role="status" hidden></div>
+</body>
+</html>

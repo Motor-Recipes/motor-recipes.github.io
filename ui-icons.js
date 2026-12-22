@@ -1,0 +1,31 @@
+const paths = {
+  sliders:'M4 6h6m4 0h6M4 12h10m4 0h2M4 18h2m4 0h10M10 6a2 2 0 1 0 4 0 2 2 0 1 0-4 0M14 12a2 2 0 1 0 4 0 2 2 0 1 0-4 0M6 18a2 2 0 1 0 4 0 2 2 0 1 0-4 0',
+  reset:'M3 4v6h6M3.5 10A8.5 8.5 0 1 1 4 16',
+  moon:'M20.6 14.1A9 9 0 0 1 9.9 3.4 9 9 0 1 0 20.6 14Z',
+  sun:'M7 12a5 5 0 1 0 10 0 5 5 0 0 0-10 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5',
+  external:'M6 18 18 6M7 6h11v11',
+  right:'m9 6 6 6-6 6', down:'m6 9 6 6 6-6',
+  git:'m8 6-6 6 6 6m8-12 6 6-6 6M14 3l-4 18',
+  check:'m5 12 4 4L19 6', checked:'M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0m5 0 3 3 5-6',
+  copy:'M10 8h9q2 0 2 2v9q0 2-2 2h-9q-2 0-2-2v-9q0-2 2-2ZM4 16q-1 0-1-2V5q0-2 2-2h9q2 0 2 2',
+  expand:'M4 9V4h5m6 0h5v5m0 6v5h-5M9 20H4v-5',
+  shrink:'M4 9h5V4m6 0v5h5m0 6h-5v5M9 20v-5H4',
+  download:'M12 3v12m-5-5 5 5 5-5M4 15v4q0 2 2 2h12q2 0 2-2v-4',
+  share:'M5 10a3 3 0 1 0 .01 0M18 2a3 3 0 1 0 .01 0M18 16a3 3 0 1 0 .01 0M8 11.5 15.5 7M8 14l7 4',
+  book:'M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1Zm0 0v14',
+  chip:'M5 5h14v14H5zM9 9h6v6H9zM9 2v3m6-3v3m-6 14v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3',
+  layers:'m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5',
+  server:'M3 4h18v6H3zM3 14h18v6H3zM7 7h1m-1 10h1',
+  box:'M12 2 3 7v10l9 5 9-5V7Zm0 20V12M3 7l9 5 9-5M8 4.5l9 5',
+  network:'M9 3h6v5H9zM3 16h6v5H3zm12 0h6v5h-6zM6 16v-4h12v4M12 8v4',
+  settings:'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zm10 3h6m-3-3v6',
+  info:'M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0M12 11v5m0-9v.5',
+  file:'M14 2H5v20h14V7Zm0 0v6h5m-9 4-2 2 2 2m4-4 2 2-2 2',
+  close:'M5 5l14 14M5 19 19 5',
+  grid:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zm11 0h7v7h-7z',
+  search:'M3 10a7 7 0 1 0 14 0 7 7 0 1 0-14 0m12 5 6 6',
+  terminal:'m4 5 7 7-7 7m9 0h7',
+};
+export const icon = name => `<svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[name]}"/></svg>`;
+const brands = {'智谱 AI':'zhipu','通义千问':'qwen',DeepSeek:'deepseek',MiniMax:'minimax'};
+export const logo = provider => `<img class="logo" src="./icons/${brands[provider]}-color.svg" alt="">`;
