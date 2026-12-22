@@ -24,8 +24,16 @@ function check(ctx) {
   if(seen.has(key)) return;
   seen.add(key);
   for(const id of on) covered.add(id);
-  const raw=script(steps(r,platform,{},ctx));
+  const plan=steps(r,platform,{},ctx);
+  const raw=script(plan);
   assert(raw.includes(r.path),key);
+  assert.doesNotMatch(raw,/\/chat\/completions|--update_instance_num/);
+  for(const {code,optional} of plan) {
+    if(!optional) continue;
+    if(code.includes('$NS')) assert(code.includes('NS="'+r.ns+'"'),key);
+    if(code.includes('$CFG')) assert(code.includes('CFG="$WORK/examples/recipe-config"')&&code.includes('.venv/bin/activate'),key);
+    scripts.push(code);
+  }
   assert.equal(raw,script(steps(r,platform,{},restored)),key);
   scripts.push(raw);
 }

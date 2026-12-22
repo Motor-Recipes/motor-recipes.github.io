@@ -3,9 +3,17 @@ import {pooling,backends,defaultBackend} from './pool.js';
 import {scheduling,scaling} from './scheduling.js';
 import {recovery,security,scalePrefill} from './reliability.js';
 
+export const deploymentModes = ['PD 分离','PD 混部'];
+// EPD and other specialized recipes still run separate Prefill and Decode instances.
+export const deploymentMode = r => r.h[0] ? 'PD 混部' : 'PD 分离';
+export function baseRecipe({r,platform},mode) {
+  return recipes.find(candidate=>candidate.model===r.model && candidate.hw===r.hw &&
+    candidate.engine===r.engine && candidate.feature===mode && (platform!=='Docker'||candidate.ready));
+}
+
 const topology = [
   {id:'pd',title:'PD 分离',desc:'分开部署 Prefill 与 Decode，独立配置两类实例的资源和并行策略。',doc:'inference_scheduling/pd_disaggregation.md',
-    defaultOn:({r})=>!r.e[0] && !r.h[0]},
+    defaultOn:({r})=>deploymentMode(r)==='PD 分离'},
   {id:'epd',title:'EPD 分离',desc:'在 PD 基础上增加独立的 Encode 实例。切换到 Ascend 950 的多模态模板，另配 Encoder 镜像。',doc:'inference_scheduling/EPD_disaggregation.md',
     defaultOn:({r})=>!!r.e[0]},
 ];
@@ -30,6 +38,7 @@ export const itemById = id => features.find(item=>item.id===id);
 const sg = new Set(['pd','plugin','affinity','auto','manual','reschedule','relaunch','standby','health','limit']);
 const kubernetes = new Set(['migration','auto','manual','snapshot','reschedule','fast','scale','dp']);
 export function target(item,ctx) {
+  if(item.id==='pd') return baseRecipe(ctx,'PD 分离');
   return recipes.filter(r=>r.model===ctx.r.model && item.defaultOn({r})).sort((a,b)=>
     Number(b.hw===ctx.r.hw)-Number(a.hw===ctx.r.hw) || Number(b.engine===ctx.r.engine)-Number(a.engine===ctx.r.engine))[0];
 }
@@ -38,7 +47,7 @@ export function reason(item,ctx) {
   const id=item.id;
   if(topology.includes(item)){
     if(on.has(id)) return '该拓扑由当前模板决定。可在配置区选择其他模板。';
-    return target(item,ctx)?'':'该模型没有对应拓扑的模板。';
+    return target(item,ctx)?'':'当前配置没有对应拓扑的模板。';
   }
   if(item.defaultOn?.(ctx)) return item.disabled?.(ctx)||'该特性由当前部署模板默认启用。';
   if(r.engine==='SGLang'&&!sg.has(id)) return '本版本仅支持 vLLM 引擎。';

@@ -1,14 +1,15 @@
 import {recipes,commit} from './catalog.js';
-import {capacity,docs,script,source,steps,upstream} from './commands.js?v=2';
+import {capacity,docs,deployment,source,steps,upstream} from './commands.js?v=3';
 import {icon,logo} from './ui-icons.js?v=2';
-import {groups,features,caches,context,reason,target,toggle,queryFor,setBackend,effective,effects,itemById} from './features.js';
+import {groups,features,caches,context,reason,target,toggle,queryFor,setBackend,effective,effects,itemById,
+  deploymentModes,deploymentMode,baseRecipe} from './features.js?v=3';
 
 const $ = id => document.getElementById(id);
 const escape = text => text.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
 const unique = (items,key) => [...new Set(items.map(r => r[key]))];
 let ctx;
 const defaults = recipes.find(r => r.path==='vllm/models/deepseek_v4.1_flash/A3');
-let current = defaults, platform = 'Kubernetes', params = {}, plan, selected = -1, raw, timer;
+let current = defaults, platform = 'Kubernetes', params = {}, plan, bundle, timer;
 const permalink = (recipe,mode='Kubernetes') => '#'+(mode==='Docker'?'docker/':'k8s/')+recipe.path;
 const status = r => r.ready
   ? `<span class="badge" title="Marked complete in Motor documentation">${icon('checked')}Supported</span>`
@@ -122,6 +123,8 @@ function selectBase(next,mode,field) {
 }
 function config(){
   const list=recipes.filter(r=>r.model===current.model);
+  const mode=deploymentMode(current);
+  const unavailable=deploymentModes.filter(key=>key!==mode&&!baseRecipe(ctx,key));
   const field=(id,title,choices,selected,disabled=[])=>`<div class="field">
     <h3>${title}</h3><div class="choices">${choices.map(key=>
       `<button data-id="${id}" data-value="${key}" aria-pressed="${selected===key}" ${disabled.includes(key)?'disabled title="No matching Motor template"':''}>
@@ -129,15 +132,20 @@ function config(){
   $('fields').innerHTML=field('hw','Hardware',['A2','A3','950'],current.hw,['A2','A3','950'].filter(key=>!list.some(r=>r.hw===key)))+
     field('engine','Inference engine',['vLLM','SGLang'],current.engine,['vLLM','SGLang'].filter(key=>!list.some(r=>r.engine===key)))+
     field('platform','Platform',['Kubernetes','Docker'],platform,current.ready?[]:['Docker'])+
-    field('feature','Deployment template',unique(list,'feature'),current.feature);
+    field('feature','Deployment template',deploymentModes,mode,unavailable);
 }
 $('fields').onclick=e=>{
   const b=e.target.closest('button');
   if(!b||b.getAttribute('aria-pressed')==='true') return;
   const {id,value}=b.dataset;
   if(id==='platform') return selectBase(current,value);
-  const next=best(recipes.filter(r=>r.model===current.model&&r[id]===value),current);
+  const next=id==='feature'?baseRecipe(ctx,value):best(recipes.filter(r=>r.model===current.model&&r[id]===value),current);
   if(next) selectBase(next,platform,id);
+};
+$('meta').onclick=e=>{
+  if(!e.target.closest('#clearVariant')) return;
+  const base=baseRecipe(ctx,deploymentMode(current));
+  if(base) selectBase(base,platform,'feature');
 };
 $('reset').onclick=()=>{
   params={};ctx=context(current,platform);
@@ -248,6 +256,7 @@ function render(){
   const docker=platform==='Docker';
   const custom=!!queryFor(ctx);
   plan=steps(r,platform,params,ctx);
+  bundle=deployment(r,plan);
   $('models').innerHTML=modelList($('modelSearch').value);
   config();
   grid();
@@ -261,14 +270,21 @@ function render(){
     ['chip',plural(npu,'NPU')],['network',layout],['layers',r.weights],
     ['file',r.context?Number(r.context).toLocaleString('en-US')+' tokens':null],
   ].filter(([,t])=>t).map(([symbol,t])=>`<span>${icon(symbol)}${t}</span>`).join('');
-  $('summary').textContent=[r.model,'Ascend '+r.hw,r.engine,platform,plural(npu,'NPU'),plural(ctx.on.size,'feature')].join('  ·  ');
+  if(r.feature!==deploymentMode(r)){
+    const label=template(r.feature);
+    $('meta').insertAdjacentHTML('beforeend',`<button type="button" id="clearVariant" title="Use standard recipe" aria-label="Remove ${label} and use standard recipe">${label}${icon('close')}</button>`);
+  }
+  $('summary').textContent=[r.model,'Ascend '+r.hw,r.engine,platform,template(r.feature),plural(npu,'NPU'),plural(ctx.on.size,'feature')].join('  ·  ');
   $('featureNotes').innerHTML=`<h3>Feature setup</h3>${custom?'<p>当前组合在原始模板上修改了特性，请在目标环境中预演并验证兼容性。</p>':''}`+
     mods.map(i=>`<div><b>${i.title}</b> ${link('Tutorial',docUrl(i))}<p>${i.guide||i.desc}</p></div>`).join('');
-  $('hint').textContent = docker?'Run each step on its assigned host. Keep the sessions open.':'Run in one Bash session. Enter your environment values when prompted.';
+  $('hint').textContent = docker?'Place the same script on each host. Run the steps in order on the indicated hosts.':'Download the script to your deployment host and run the command from that directory.';
   $('guideLink').href = docs+'/deployment/'+(docker?'README.md#docker-pd-disaggregation':'k8s/README.md');
   $('tutorial').innerHTML = plan.map((step,i) => `<li>
-    <div><h3>${step.title}</h3><button type="button" data-step="${i}">${icon('terminal')}Commands</button></div>
-    <p>${step.body}</p></li>`).join('');
+    <div><h3>${step.title}</h3>${step.arg!==undefined?`<button type="button" data-arg="${step.arg}">${icon('terminal')}Show command</button>`:''}</div>
+    <p>${step.body}</p>
+    ${step.optional?`<details><summary>Optional commands</summary>
+      <button type="button" data-copy="${i}">${icon('copy')}Copy</button>
+      <pre tabindex="0"><code>${escape(step.code)}</code></pre></details>`:''}</li>`).join('');
   const refs = [
     link('Prerequisites',docs+'/environment_preparation.md'),
     link('Images','https://www.hiascend.com/developer/ascendhub'),
@@ -278,10 +294,11 @@ function render(){
   ];
   if (r.e[0]) refs.unshift(link('EPD guide',source(r).split('/epd_')[0].replace('/tree/','/blob/')+'/README.md'));
   $('references').innerHTML = refs.join('');
-  $('tabs').innerHTML = docker ?
-    `<select aria-label="Host and step"><option value="-1">All commands</option>${plan.map((step,i)=>`<option value="${i}">${i+1}. ${step.group||hostLabel(step.title)}</option>`).join('')}</select>` :
-    ['All commands',...plan.map(step=>step.group)].map((label,i)=>`<button type="button" data-tab="${i-1}">${label}</button>`).join('');
-  display(-1);
+  $('host').hidden=!docker;
+  $('host').replaceChildren(...bundle.commands.map(({title,arg},i)=>
+    new Option(`${i+1}. ${arg==='setup'?'Host 1 · Setup':hostLabel(title)}`,arg)));
+  displayCommand();
+  showScript(false);
   markSection();
 }
 
@@ -310,37 +327,33 @@ function highlight(line) {
     return `<span class="${style}">${escape(part)}</span>`;
   }).join('');
 }
-function display(index) {
-  selected = index;
-  const all=index===-1;
-  $('tabs').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',Number(b.dataset.tab)===index));
-  const selector = $('tabs').querySelector('select');
-  if (selector) selector.value=String(index);
-  const multiple = platform==='Docker' && all;
-  $('notice').hidden = !multiple;
-  $('copy').hidden = multiple;
-  $('copy').innerHTML = icon('copy')+(all?'Copy all':'Copy');
-  $('download').innerHTML = icon('download')+(platform==='Docker'?'Download checklist':'Download script');
-  raw = script(plan,index);
-  $('code').firstElementChild.innerHTML = raw.split('\n').map((line,i)=>`<span class="line" data-line="${i+1}">${highlight(line)}</span>`).join('\n');
-  $('code').scrollTop = $('code').scrollLeft = 0;
+function displayCommand() {
+  $('code').textContent=bundle.commands[$('host').selectedIndex].command;
 }
-$('tabs').onclick = event => {
-  const tab = event.target.closest('button');
-  if(tab) display(Number(tab.dataset.tab));
-};
-$('tabs').onchange = event => display(Number(event.target.value));
+$('host').onchange=displayCommand;
+function showScript(open) {
+  $('terminal').hidden=!open;
+  $('inspect').setAttribute('aria-expanded',open);
+  $('inspect').textContent=open?'Hide script':'View script';
+  $('script').firstElementChild.innerHTML=open?bundle.content.trimEnd().split('\n').map((line,i)=>
+    `<span class="line" data-line="${i+1}">${highlight(line)}</span>`).join('\n'):'';
+  $('filename').textContent=bundle.name;
+  $('script').scrollTop=$('script').scrollLeft=0;
+}
+$('inspect').onclick=()=>showScript($('terminal').hidden);
 $('tutorial').onclick = event => {
   const button = event.target.closest('button');
   if(!button) return;
-  display(Number(button.dataset.step));
-  $('terminal').scrollIntoView({block:'start'});
-  $('tabs').querySelector('button[aria-pressed=true],select')?.scrollIntoView({block:'nearest',inline:'nearest'});
+  if(button.dataset.copy!==undefined) return copy(plan[button.dataset.copy].code,'Commands copied');
+  $('host').value=button.dataset.arg;
+  displayCommand();
+  $('result').scrollIntoView({block:'start'});
+  $('copy').focus({preventScroll:true});
 };
 function expand(on) {
   $('terminal').classList.toggle('expanded',on);
   $('expand').innerHTML = icon(on?'shrink':'expand');
-  $('expand').title = on?'Collapse commands':'Expand commands';
+  $('expand').title = on?'Collapse script':'Expand script';
   $('expand').setAttribute('aria-label',$('expand').title);
   document.body.classList.toggle('lock',on);
 }
@@ -356,15 +369,14 @@ async function copy(text,success) {
   }
   toast(success);
 }
-$('copy').onclick = () => copy(raw,selected===-1?'Commands copied':'Step copied');
+$('copy').onclick = () => copy($('code').textContent,'Command copied');
+$('copyScript').onclick = () => copy(bundle.content,'Script copied');
 $('share').onclick = () => copy(new URL(href(ctx),location.href).href,'Recipe link copied without environment values');
 $('download').onclick = () => {
-  const list=platform==='Docker';
-  const content=(list?'':'#!/usr/bin/env bash\n')+script(plan)+'\n';
-  const url=URL.createObjectURL(new Blob([content],{type:'text/plain;charset=utf-8'}));
+  const url=URL.createObjectURL(new Blob([bundle.content],{type:'text/plain;charset=utf-8'}));
   const a=document.createElement('a');
   a.href=url;
-  a.download=`${current.model}-${current.hw}-${current.engine}-${template(current.feature)}-${platform}.${list?'txt':'sh'}`;
+  a.download=bundle.name;
   a.click(); setTimeout(()=>URL.revokeObjectURL(url),1000);
 };
 
@@ -397,9 +409,9 @@ function library() {
 }
 $('searchbar').oninput = library;
 function hostLabel(label) {
-  return label.replace('服务器','Host').replace(' 至 ','–').replace('核对部署计划','Review plan')
+  return label.replace('服务器','Host').replace(' 至 ','–')
     .replace('同步配置','Sync configuration').replace('启动管理面','Start controller')
-    .replace('启动 KV 缓存池','Start KV store').replace('验证 HTTPS 推理','Verify inference')
+    .replace('启动 KV 缓存池','Start KV store')
     .replace('（',' (').replace('）',')');
 }
 function route() {
