@@ -271,7 +271,7 @@ function render(){
   ].filter(([,t])=>t).map(([symbol,t])=>`<span>${icon(symbol)}${t}</span>`).join('');
   if(r.feature!==deploymentMode(r)){
     const label=template(r.feature);
-    $('meta').insertAdjacentHTML('beforeend',`<button type="button" id="clearVariant" title="Use standard recipe" aria-label="Remove ${label} and use standard recipe">${label}${icon('close')}</button>`);
+    $('meta').insertAdjacentHTML('beforeend',`<button type="button" id="clearVariant" title="Use standard recipe" aria-label="Remove ${label} and use standard recipe">${icon('close')}</button>`);
   }
   $('summary').textContent=[r.model,'Ascend '+r.hw,r.engine,platform,template(r.feature),plural(npu,'NPU'),plural(ctx.on.size,'feature')].join('  ·  ');
   $('featureNotes').innerHTML=`<h3>Feature setup</h3>${custom?'<p>当前组合在原始模板上修改了特性，请在目标环境中预演并验证兼容性。</p>':''}`+
