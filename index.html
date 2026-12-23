@@ -1,16 +1,22 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#f6f8fc">
+  <meta name="theme-color" content="#062a2a">
   <title>Motor Recipes · MindIE Motor deployment recipes</title>
   <meta name="description" content="Explore deployment recipes for MindIE Motor on Ascend A2, A3 and 950 with step-by-step guides in Chinese.">
   <link rel="icon" href="icons/motor.svg" type="image/svg+xml">
+  <link rel="preload" href="./fonts/instrument-serif-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="./fonts/instrument-serif-italic-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="./artworks/current.webp" as="image">
   <link rel="stylesheet" href="./style.css?v=4">
+  <link rel="stylesheet" href="./glass.css">
+  <script type="module" src="./glass.js"></script>
   <script type="module" src="./app.js?v=4"></script>
 </head>
-<body>
+<body data-view="landing">
+  <div class="water" aria-hidden="true"></div>
   <header>
     <div class="wrap bar">
       <a href="./" class="brand"><img src="icons/motor.svg" alt="" width="36" height="36">Motor Recipes</a>
@@ -30,18 +36,30 @@
     <noscript>Enable JavaScript to browse recipes and generate commands.</noscript>
     <section id="landing">
       <div class="hero">
-        <div><h1>Motor <span>Recipes</span></h1>
-          <p>Configure and deploy AI models on Ascend with MindIE Motor.</p>
-          <div id="stats"></div>
+        <div class="intro">
+          <div class="eyebrow">MindIE Motor <i></i> Ascend NPU</div>
+          <h1>Motor <span>Recipes</span></h1>
+          <p>Configure and deploy AI models on Ascend NPUs.</p>
+          <div class="quick">
+            <button type="button" id="browse">Explore models <span data-i="arrow"></span></button>
+            <div id="stats"></div>
+          </div>
         </div>
-        <img src="icons/processor.svg" alt="" width="650" height="230">
+        <div class="sculpture" aria-hidden="true">
+          <div class="object">
+            <img src="./artworks/current.webp" width="1640" height="1193" alt="" fetchpriority="high">
+            <i class="spark"></i><i class="spark"></i>
+          </div>
+          <i class="drop"></i><i class="drop"></i><i class="drop"></i>
+          <canvas id="lens" width="384" height="384"></canvas>
+        </div>
       </div>
       <div class="heading browser">
         <h2>Model providers <small id="matches"></small></h2>
         <div class="filters" id="filter">
           <label class="search"><span data-i="search"></span><input type="search" id="find" placeholder="Search models or providers" aria-label="Search models"><kbd>/</kbd></label>
-          <select id="hardware" aria-label="Hardware"><option value="">All hardware</option><option value="A2">Ascend A2</option><option value="A3">Ascend A3</option><option value="950">Ascend 950</option></select>
-          <select id="engine" aria-label="Inference engine"><option value="">All engines</option><option>vLLM</option><option>SGLang</option></select>
+          <div class="picker"><span data-i="chip"></span><select id="hardware" aria-label="Hardware"><option value="">All hardware</option><option value="A2">Ascend A2</option><option value="A3">Ascend A3</option><option value="950">Ascend 950</option></select><span data-i="down"></span></div>
+          <div class="picker"><span data-i="layers"></span><select id="engine" aria-label="Inference engine"><option value="">All engines</option><option>vLLM</option><option>SGLang</option></select><span data-i="down"></span></div>
         </div>
       </div>
       <div id="vendors"></div>

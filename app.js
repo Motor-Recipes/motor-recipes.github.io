@@ -31,11 +31,11 @@ function theme(dark) {
   $('theme').title = dark?'Light mode':'Dark mode';
   $('theme').setAttribute('aria-label',$('theme').title);
 }
-try { theme(localStorage.getItem('motor-ui')==='dark'); } catch { theme(false); }
+try { theme(localStorage.getItem('motor-glass-ui')!=='light'); } catch { theme(true); }
 $('theme').onclick = () => {
   const dark = !document.documentElement.classList.contains('dark');
   theme(dark);
-  try { localStorage.setItem('motor-ui',dark?'dark':'light'); } catch {}
+  try { localStorage.setItem('motor-glass-ui',dark?'dark':'light'); } catch {}
 };
 
 const providerName = name => ({'通义千问':'Qwen','智谱 AI':'Zhipu AI'})[name]||name;
@@ -51,7 +51,7 @@ const best = (list,ref=defaults) => {
 };
 const docUrl=(i,r=current)=>docs+'/features/'+(r?.hw==='950'&&i.doc950?i.doc950:i.doc);
 $('stats').innerHTML=[
-  ['grid',providers.length,'providers'],['box',unique(recipes,'model').length,'models'],
+  ['box',unique(recipes,'model').length,'models'],
   ['file',recipes.length,'recipes'],['layers',features.length,'features'],
 ].map(([symbol,n,label])=>`<span>${icon(symbol)}<b>${n}</b> ${label}</span>`).join('');
 
@@ -64,7 +64,7 @@ function landing(){
     if(!rows.length) return '';
     const models=unique(rows,'model');
     const open=permalink(best(rows.filter(r=>r.model===models[0])));
-    return `<article class="vendor">
+    return `<article class="vendor" data-brand="${providerName(provider)}">
       <a class="vendorHead" href="${open}">${logo(provider)}<h3>${providerName(provider)}</h3>
         <span>${plural(rows.length,'recipe')}</span>${icon('arrow')}</a>
       <div class="modelRows">${models.map(model=>{
@@ -426,6 +426,7 @@ function route() {
   const [mode,...parts]=fragment.split('/');
   const r=recipes.find(i=>i.path===parts.join('/'));
   const page=r?'builder':mode==='library'?'collection':mode==='features'?'featurePage':'landing';
+  document.body.dataset.view=page;
   for(const key of ['builder','collection','featurePage','landing']) $(key).hidden=page!==key;
   for(const [key,id] of [['home','landing'],['library','collection'],['explore','featurePage']]) {
     if(page===id||(key==='home'&&r)) $(key).setAttribute('aria-current','page');
