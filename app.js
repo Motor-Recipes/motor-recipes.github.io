@@ -38,7 +38,7 @@ $('theme').onclick = () => {
   try { localStorage.setItem('motor-ui',dark?'dark':'light'); } catch {}
 };
 
-const providerName = name => ({'通义千问':'Qwen','智谱 AI':'Zhipu AI'})[name]||name;
+const providerName = name => ({'通义千问':'Qwen','智谱 AI':'Z.ai'})[name]||name;
 const template = name => ({'PD 分离':'PD disaggregation','PD 混部':'PD hybrid','长上下文':'Long context','单容器':'Single container','UCM 多级缓存':'UCM tiered cache'})[name]||name;
 const providers = ['DeepSeek','智谱 AI','通义千问','MiniMax'];
 const href = state => permalink(state.r,state.platform)+queryFor(state);
