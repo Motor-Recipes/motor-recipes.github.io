@@ -27,15 +27,16 @@ function toast(text) {
 
 function theme(dark) {
   document.documentElement.classList.toggle('dark',dark);
+  document.querySelector('meta[name=theme-color]').content=dark?'#111622':'#f8faff';
   $('theme').innerHTML = icon(dark?'sun':'moon');
   $('theme').title = dark?'Light mode':'Dark mode';
   $('theme').setAttribute('aria-label',$('theme').title);
 }
-try { theme(localStorage.getItem('motor-glass-ui')!=='light'); } catch { theme(true); }
+try { theme(localStorage.getItem('motor-glass-v2')==='dark'); } catch { theme(false); }
 $('theme').onclick = () => {
   const dark = !document.documentElement.classList.contains('dark');
   theme(dark);
-  try { localStorage.setItem('motor-glass-ui',dark?'dark':'light'); } catch {}
+  try { localStorage.setItem('motor-glass-v2',dark?'dark':'light'); } catch {}
 };
 
 const providerName = name => ({'通义千问':'Qwen','智谱 AI':'Zhipu AI'})[name]||name;
@@ -52,8 +53,13 @@ const best = (list,ref=defaults) => {
 const docUrl=(i,r=current)=>docs+'/features/'+(r?.hw==='950'&&i.doc950?i.doc950:i.doc);
 $('stats').innerHTML=[
   ['box',unique(recipes,'model').length,'models'],
-  ['file',recipes.length,'recipes'],['layers',features.length,'features'],
-].map(([symbol,n,label])=>`<span>${icon(symbol)}<b>${n}</b> ${label}</span>`).join('');
+  ['file',recipes.length,'recipes','#library'],
+  ['layers',features.length,'features','#features'],
+].map(([symbol,n,label,url])=>{
+  const content=`${icon(symbol)}<b>${n}</b> ${label}`;
+  return url?`<a href="${url}">${content}</a>`:`<button type="button" id="browse">${content}</button>`;
+}).join('');
+$('browse').onclick=()=>$('find').focus();
 
 function landing(){
   const list=recipes.filter(r=>filter(r,$('find').value)&&(!$('hardware').value||r.hw===$('hardware').value)

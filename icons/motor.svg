@@ -1,5 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40" fill="none">
-  <defs><linearGradient id="lagoon" x2="0.6" y2="1"><stop stop-color="#fffaf1"/><stop offset=".96" stop-color="#79e7d5"/></linearGradient></defs>
-  <path fill="url(#lagoon)" d="M1 33 10 7h7l4.2 13.4L30 7h7L28 33h-7l3.8-11-7.5 11L13 18 8 33z"/>
-  <path fill="#ffc0a2" d="M31 33 39 10v23z"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" fill="none">
+  <defs>
+    <linearGradient id="a" x1="0" y1="0" x2=".85" y2=".9">
+      <stop stop-color="#63c1ff"/><stop offset=".65" stop-color="#366bff"/><stop offset="1" stop-color="#424fe8"/>
+    </linearGradient>
+    <linearGradient id="b" x2="1" y2=".1">
+      <stop stop-color="#3454f9"/><stop offset="1" stop-color="#8286ff"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#b)" d="M12 6h7l5.5 17L31 6h6l3 28h-7.5l-1.4-13-6 13h-5L12 6Z"/>
+  <path fill="url(#a)" d="M0 34 10.5 7.6Q11.2 6 13 6h6L8.4 34Z"/>
+  <path fill="url(#a)" d="M15.6 34 27.4 7.5Q28.1 6 30 6h7L25 34Z"/>
 </svg>

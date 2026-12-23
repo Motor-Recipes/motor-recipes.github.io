@@ -1,100 +1,80 @@
-// The interface remains usable without the optical effects.
-const art = document.querySelector('.sculpture');
-const image = art.querySelector('img');
-const lens = document.querySelector('#lens');
-const ctx = lens.getContext('2d');
-const meta = document.querySelector('meta[name="theme-color"]');
-const color = () => { meta.content=document.documentElement.classList.contains('dark')?'#062a2a':'#e1efeb'; };
-new MutationObserver(color).observe(document.documentElement,{attributeFilter:['class']});
-color();
-const browse = document.querySelector('#browse');
-const providers = document.querySelector('#vendors');
-const reduce = matchMedia('(prefers-reduced-motion: reduce)');
-const pointer = matchMedia('(hover: hover) and (pointer: fine)');
-const enabled = () => pointer.matches && !reduce.matches && !document.hidden;
+// A row of rounded glass fins. Project each face from the same oblique
+// angle, rotating the cross section along a gently rising wave.
+function drawWave(ctx, tilt) {
+  const {PI, sin, cos} = Math;
+  const gradient = (x, y, u, v, stops) => {
+    const g = ctx.createLinearGradient(x, y, u, v);
+    for(const [pos, color] of stops) g.addColorStop(pos, color);
+    return g;
+  };
+  ctx.setTransform(2.5, 0, 0, 2.5, 0, 0);
+  ctx.clearRect(0, 0, 640, 310);
+  const count = 38;
+  for (let i = 0; i < count; i++) {
+    const t = i / (count - 1);
+    const p = t * PI;
+    const scale = .68 + .28 * sin(p);
+    const x = 66 + t * 508;
+    const y = 154 + 46 * sin(p * 2.2 - .8);
+    const angle = p * 1.48 - .79 + tilt * .19 * sin(p);
+    const b = cos(angle), c = sin(angle);
+    const w = 110 * scale, h = 168 * scale;
+    const rect = new Path2D();
+    rect.roundRect(-w/2, -h/2, w, h, 14);
+    const face = new Path2D();
+    face.addPath(rect, new DOMMatrix([.58*b, .27*b+c, -.58*c, b-.27*c, x, y]));
 
-browse.addEventListener('click', () => {
-  document.querySelector('.browser').scrollIntoView({behavior:reduce.matches ? 'instant' : 'smooth'});
-  document.querySelector('#find').focus({preventScroll:true});
-});
-browse.addEventListener('pointermove', e => {
-  if (!enabled()) return;
-  const box = browse.getBoundingClientRect();
-  const x = (e.clientX-box.left)/box.width-.5;
-  const y = (e.clientY-box.top)/box.height-.5;
-  browse.style.translate = (x*7)+'px '+(y*6)+'px';
-});
-browse.addEventListener('pointerleave', () => browse.style.removeProperty('translate'));
-providers.addEventListener('pointermove', e => {
-  if (!enabled()) return;
-  const card = e.target.closest('.vendor');
-  if (!card) return;
-  const box = card.getBoundingClientRect();
-  card.style.setProperty('--x', (e.clientX-box.left)+'px');
-  card.style.setProperty('--y', (e.clientY-box.top)+'px');
-});
-
-// Successive concentric clips let the rim refract much more than the centre.
-// Each draw samples a small area of the decoded WebP. No full-screen buffer.
-const size = lens.width, half = size / 2;
-function refract(x, y, width, height, radius) {
-  const sx = image.naturalWidth / width;
-  const sy = image.naturalHeight / height;
-  ctx.clearRect(0,0,size,size);
-  for (let i=0; i<15; i++) {
-    const r = 1 - (i/15)**1.9;
-    const mag = 1.23 - .48 * r**8;
-    const span = radius/mag;
+    // The rim catches a separate, narrow stripe of reflected light.
+    const hue = 197 + 51*t - 4*sin(p*2.1 - 2);
+    const tone = (l, a) => `hsla(${hue},94%,${l}%,${a})`;
+    const glint = 41*sin(angle+.35);
+    ctx.globalAlpha = .57 + .43*sin(p);
+    ctx.fillStyle = gradient(x-glint, y-86, x+glint, y+86, [
+      [0,tone(76,.25)], [.05,'#ffffffb0'], [.27,tone(74,.10)], [.50,tone(61,.08)],
+      [.67,tone(65,.27)], [.86,tone(84,.39)], [1,tone(73,.10)]
+    ]);
+    ctx.fill(face);
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = gradient(x-20, y-93, x+20, y+93, [
+      [0,tone(58,.54)], [.19,tone(75,.89)], [.38,'#fff'], [.48,tone(69,.86)],
+      [.76,tone(52,.72)], [.91,tone(71,.7)], [1,tone(62,.6)]
+    ]);
+    ctx.stroke(face);
     ctx.save();
-    ctx.beginPath();
-    ctx.arc(half,half,r*half,0,2*Math.PI);
-    ctx.clip();
-    ctx.clearRect(0,0,size,size);
-    ctx.drawImage(image,(x-span)*sx,(y-span)*sy,2*span*sx,2*span*sy,0,0,size,size);
+    ctx.translate(1.6,0);
+    ctx.lineWidth = 1.05;
+    ctx.strokeStyle = '#ffffffec';
+    ctx.stroke(face);
     ctx.restore();
   }
-  const gleam = ctx.createLinearGradient(0,0,half,size);
-  gleam.addColorStop(0,'#ffffff93');
-  gleam.addColorStop(.41,'#ffffff02');
-  gleam.addColorStop(.83,'#c5ffea04');
-  gleam.addColorStop(1,'#fbc9a851');
-  ctx.fillStyle = gleam;
-  ctx.fillRect(0,0,size,size);
 }
-let x=0, y=0, tx=0, ty=0, vx=0, vy=0, frame=0, active=false;
-function leave() {
-  active = false;
-  cancelAnimationFrame(frame);
-  frame=0;
-  lens.classList.remove('visible');
-}
-function animate() {
-  frame = 0;
-  if (!active || !enabled() || !art.offsetWidth) return leave();
-  const w = art.clientWidth, h = art.clientHeight, r = lens.offsetWidth / 2;
-  vx = (vx + .16 * (tx-x)) * .6;
-  vy = (vy + .16 * (ty-y)) * .6;
-  x+=vx;
-  y+=vy;
-  lens.style.transform = 'translate3d('+(x-r)+'px,'+(y-r)+'px,0)';
-  refract(x,y,w,h,r);
-  lens.classList.add('visible');
-  if (Math.hypot(x-tx,y-ty,vx,vy)>.08) frame=requestAnimationFrame(animate);
-}
-art.addEventListener('pointermove', e => {
-  if (!enabled() || !ctx || !image.naturalWidth || e.pointerType==='touch') return;
-  const box = art.getBoundingClientRect();
-  tx = e.clientX - box.left;
-  ty = e.clientY - box.top;
-  if (!active) {
-    x=tx; y=ty; vx=vy=0;
-    active=true;
+
+function mountWave(canvas) {
+  const ctx = canvas.getContext('2d');
+  if (!ctx || !window.Path2D || !Path2D.prototype.roundRect || !Path2D.prototype.addPath) return;
+  const motion = matchMedia('(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)');
+  let target = 0, tilt = 0, frame = 0;
+  function paint() {
+    frame = 0;
+    if (!canvas.offsetWidth || !motion.matches) target = tilt = 0;
+    if (Math.abs(target - tilt) > .008) {
+      tilt += (target - tilt) * .16;
+      frame = requestAnimationFrame(paint);
+    } else {
+      tilt = target;
+    }
+    drawWave(ctx, tilt);
   }
-  if (!frame) frame=requestAnimationFrame(animate);
-});
-art.addEventListener('pointerleave',leave);
-art.addEventListener('pointercancel',leave);
-for (const event of ['blur','resize','hashchange','scroll']) window.addEventListener(event,leave,{passive:true});
-document.addEventListener('visibilitychange',leave);
-reduce.addEventListener('change',leave);
-pointer.addEventListener('change',leave);
+  function move(value) {
+    target = value;
+    if (!frame) frame = requestAnimationFrame(paint);
+  }
+  canvas.addEventListener('pointermove', e => {
+    if (motion.matches) move(e.offsetX / canvas.clientWidth * 2 - 1);
+  });
+  canvas.addEventListener('pointerleave', () => move(0));
+  motion.addEventListener('change', () => move(0));
+  paint();
+}
+
+mountWave(document.querySelector('.wave'));
