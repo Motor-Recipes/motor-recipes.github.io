@@ -128,7 +128,7 @@ function config(){
   const field=(id,title,choices,selected,disabled=[])=>`<div class="field">
     <h3>${title}</h3><div class="choices">${choices.map(key=>
       `<button data-id="${id}" data-value="${key}" aria-pressed="${selected===key}" ${disabled.includes(key)?'disabled title="No matching Motor template"':''}>
-        ${id==='feature'?template(key):id==='hw'?'Ascend '+key:key}</button>`).join('')}</div></div>`;
+        ${id==='feature'?template(selected===key?current.feature:key):id==='hw'?'Ascend '+key:key}</button>`).join('')}</div></div>`;
   $('fields').innerHTML=field('hw','Hardware',['A2','A3','950'],current.hw,['A2','A3','950'].filter(key=>!list.some(r=>r.hw===key)))+
     field('engine','Inference engine',['vLLM','SGLang'],current.engine,['vLLM','SGLang'].filter(key=>!list.some(r=>r.engine===key)))+
     field('platform','Platform',['Kubernetes','Docker'],platform,current.ready?[]:['Docker'])+
