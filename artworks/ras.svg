@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 88 88" fill="none">
+  <defs>
+    <linearGradient id="edge" x2=".1" y2="1">
+      <stop stop-color="#ffba5d"/><stop offset=".5" stop-color="#ff780f"/><stop offset="1" stop-color="#ed3900"/>
+    </linearGradient>
+    <linearGradient id="amber" x1=".22" y1="0" x2=".82" y2=".94">
+      <stop stop-color="#ffe698"/><stop offset=".33" stop-color="#ffba44"/><stop offset=".77" stop-color="#ff7807"/><stop offset="1" stop-color="#ff5408"/>
+    </linearGradient>
+    <linearGradient id="light" x1="0" y1=".03" x2=".48" y2=".9">
+      <stop stop-color="#fff" stop-opacity=".7"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <path id="shield" d="M37 7q4-2 8 0 13 8 23 10 5 1 5 7v15c0 18-10 30-28 40q-4 2-8 0C19 69 9 57 9 39V24q0-6 5-7 10-2 23-10Z"/>
+  </defs>
+  <use href="#shield" x="6" y="2" fill="url(#edge)" stroke="#ff8227"/>
+  <use href="#shield" fill="url(#amber)" stroke="#fff6dc" stroke-width="1.5"/>
+  <path d="M41 12q13 8 27 11v15c0 16-9 28-27 37-18-9-27-21-27-37V23q14-3 27-11Z" stroke="#fff2c6" stroke-opacity=".65" stroke-width="1.2"/>
+  <path d="M41 12v63C23 66 14 54 14 38V23q14-3 27-11Z" fill="url(#light)" opacity=".65"/>
+  <path d="M20 43h11l6-14 8 26 5-12h12" stroke="#fff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

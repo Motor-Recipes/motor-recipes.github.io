@@ -3,6 +3,7 @@ import {capacity,docs,script,source,steps,upstream} from './commands.js?v=4';
 import {icon,logo} from './ui-icons.js?v=2';
 import {groups,features,caches,context,reason,target,toggle,queryFor,setBackend,effective,effects,itemById,
   deploymentModes,deploymentMode,baseRecipe} from './features.js?v=3';
+import {recovery} from './reliability.js';
 
 const $ = id => document.getElementById(id);
 const escape = text => text.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
@@ -60,6 +61,21 @@ $('stats').innerHTML=[
   return url?`<a href="${url}">${content}</a>`:`<button type="button" id="browse">${content}</button>`;
 }).join('');
 $('browse').onclick=()=>$('find').focus();
+
+const highlights = [
+  {id:'affinity',name:'KV affinity scheduling',tag:'Route by prefix cache hits',
+    intro:'KV 亲和调度结合前缀缓存命中情况和实例负载，优先将请求分配给能复用已有缓存的 Prefill 或混部实例，减少重复计算。'},
+  {id:'ras',name:'RAS & recovery',tag:'Detect faults and recover',
+    intro:'RAS 涵盖可靠性、可用性和可维护性。通过健康探测发现异常，按故障范围选择请求重调度、实例重调度或引擎恢复。可用能力取决于硬件、引擎和部署方式。'},
+  {id:'pool',name:'KV cache pooling',tag:'Share KV across instances',
+    intro:'KV 缓存池化让多个实例复用已有的前缀缓存，减少重复预填充。选择兼容的 vLLM 配方后，可在部署配置中选择缓存后端并查看对应教程。'},
+  {id:'auto',name:'Autoscaling',tag:'Scale replicas with demand',
+    intro:'自动扩缩容根据各角色的负载调整副本数，适用于 Kubernetes 上的 InferServiceSet 和 RBG。同一角色只能选择自动或手动扩缩容中的一种。'}
+];
+const artwork = id => `<img src="./artworks/${id}.svg" width="72" height="72" alt="">`;
+$('highlights').innerHTML=highlights.map(({id,name,tag})=>`
+  <a href="#features/${id}">${artwork(id)}<span><b>${name}</b><small>${tag}</small></span>${icon('right')}</a>
+`).join('');
 
 function landing(){
   const list=recipes.filter(r=>filter(r,$('find').value)&&(!$('hardware').value||r.hw===$('hardware').value)
@@ -170,6 +186,9 @@ function featureLink(item,r,mode){
   }
   return href(state);
 }
+function compatible(item){
+  return recipes.map(r=>[r,featureLink(item,r,'Kubernetes')]).filter(([,url])=>url);
+}
 function details(id){
   const item=itemById(id);
   const live=!$('builder').hidden;
@@ -177,7 +196,7 @@ function details(id){
   const note=live&&reason(item,ctx);
   const guide=active&&item.apply?.(ctx)?.guide;
   const saved=live&&id==='standby'&&platform==='Docker'?{...item,doc:'../deployment/docker/ha.md'}:item;
-  const available=recipes.map(r=>[r,featureLink(item,r,'Kubernetes')]).filter(([,url])=>url);
+  const available=compatible(item);
   $('detail').innerHTML=`<h2>${item.label}</h2><p>${item.title} · ${item.desc}</p>
     ${note?`<p class="reason">${note}</p>`:''}${guide?`<p>${guide}</p>`:''}
     ${link('Open tutorial',docUrl(saved))}
@@ -186,12 +205,43 @@ function details(id){
   $('more').showModal(); $('more').scrollTop=0;
 }
 $('matrix').href=docs+'/features/supported_features.md';
-function featureIndex(){
-  $('featureIndex').innerHTML=groups.map(([title,symbol,items])=>`<section class="panel">
+function guideGroups(list){
+  return list.map(([title,symbol,items])=>`<section class="panel">
     <h2>${icon(symbol)}${title} <small>${items.length}</small></h2>
     <div class="guides">${items.map(i=>`<article><b>${i.label}${i.id==='bucket'?' · POC':''}</b>
       <p lang="zh-CN">${i.title} · ${i.desc}</p><div><button data-info="${i.id}">Recipes ${icon('right')}</button>
         ${link('Tutorial',docUrl(i,defaults))}</div></article>`).join('')}</div></section>`).join('');
+}
+function recipeChoices(item){
+  const matches=compatible(item);
+  const models=unique(matches.map(([r])=>r),'model');
+  return `<section class="panel">
+    <h2>${icon('layers')}Compatible recipes <small>${matches.length}</small></h2>
+    <div class="guides choicesByModel">${models.map(model=>{
+      const rows=matches.filter(([r])=>r.model===model);
+      return `<article><h3>${logo(rows[0][0].provider)}${model}</h3>
+        ${rows.map(([r,url])=>`<a href="${url}"><span><b>Ascend ${r.hw} · ${r.engine}</b>
+          <small>${template(r.feature)}${r.ready?'':' · Example'}</small></span>${icon('right')}</a>`).join('')}
+      </article>`;
+    }).join('')}</div></section>`;
+}
+function featureIndex(focus){
+  $('guideIntro').hidden=!!focus;
+  if(!focus){
+    $('featureIndex').innerHTML=guideGroups(groups);
+    return;
+  }
+  const {id,name,intro}=focus;
+  const item=itemById(id);
+  const ras=id==='ras';
+  $('featureIndex').innerHTML=`
+    <a class="back" href="#features">${icon('back')}All features</a>
+    <div class="featureIntro">
+      ${artwork(id)}
+      <h1>${name}</h1><p lang="zh-CN">${intro}</p>
+      ${ras?link('Support matrix',$('matrix').href):link('Open tutorial',docUrl(item,defaults))}
+    </div>
+    ${ras?guideGroups(groups.filter(([, ,items])=>items===recovery)):recipeChoices(item)}`;
 }
 function tile(item){
   const checked=ctx.on.has(item.id), blocked=reason(item,ctx);
@@ -432,6 +482,7 @@ function route() {
   const [mode,...parts]=fragment.split('/');
   const r=recipes.find(i=>i.path===parts.join('/'));
   const page=r?'builder':mode==='library'?'collection':mode==='features'?'featurePage':'landing';
+  const focus=page==='featurePage'&&highlights.find(h=>h.id===parts[0]);
   document.body.dataset.view=page;
   for(const key of ['builder','collection','featurePage','landing']) $(key).hidden=page!==key;
   for(const [key,id] of [['home','landing'],['library','collection'],['explore','featurePage']]) {
@@ -446,9 +497,9 @@ function route() {
     render();
     $('models').querySelector('[aria-current]')?.scrollIntoView({block:'nearest'});
   } else if(page==='collection') library();
-  else if(page==='featurePage') featureIndex();
+  else if(page==='featurePage') featureIndex(focus);
   else landing();
-  document.title=(r?r.model+' · ':page==='collection'?'All recipes · ':page==='featurePage'?'Feature guide · ':'')+'Motor Recipes';
+  document.title=(r?r.model+' · ':page==='collection'?'All recipes · ':page==='featurePage'?(focus?.name||'Feature guide')+' · ':'')+'Motor Recipes';
   window.scrollTo(0,0);
 }
 document.addEventListener('keydown',e=>{

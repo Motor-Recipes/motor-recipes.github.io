@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 88 88" fill="none">
+  <defs>
+    <linearGradient id="edge">
+      <stop stop-color="#73caff"/><stop offset=".42" stop-color="#3581ff"/><stop offset=".56" stop-color="#193be9"/><stop offset="1" stop-color="#4766ff"/>
+    </linearGradient>
+    <linearGradient id="top" x1="20%" y1="5%" x2="73%" y2="95%">
+      <stop stop-color="#90e5ff"/><stop offset=".46" stop-color="#3099ff"/><stop offset="1" stop-color="#343aed"/>
+    </linearGradient>
+    <linearGradient id="node" x2="40%" y2="100%">
+      <stop stop-color="#ffda62"/><stop offset="1" stop-color="#ff700b"/>
+    </linearGradient>
+    <g id="chip" stroke="#fff" stroke-opacity=".62">
+      <path fill="url(#edge)" d="M7 28h74v8q0 3-5 6L50 56q-6 3-12 0L12 42q-5-3-5-6Z"/>
+      <path fill="url(#top)" d="M12 22 38 8q6-3 12 0l26 14q10 5.5 0 11L50 47q-6 3-12 0L12 33Q2 27.5 12 22Z"/>
+    </g>
+  </defs>
+  <use href="#chip" y="23" opacity=".67"/>
+  <use href="#chip" y="12" opacity=".84"/>
+  <use href="#chip"/>
+  <path d="m26 29 15-8q3-2 6 0l15 8M44 20v16" stroke="#fff" stroke-width="3.7" stroke-linecap="round"/>
+  <g fill="#fff">
+    <ellipse cx="26" cy="29" rx="5.8" ry="3.8"/><ellipse cx="62" cy="29" rx="5.8" ry="3.8"/>
+    <ellipse cx="44" cy="36" rx="5.8" ry="3.8"/>
+  </g>
+  <circle cx="44" cy="18" r="7.7" fill="url(#node)" stroke="#fff" stroke-width="1.6"/>
+  <path d="m12 39 24 13" stroke="#b0e5ff" stroke-width="1.6" stroke-linecap="round"/>
+</svg>

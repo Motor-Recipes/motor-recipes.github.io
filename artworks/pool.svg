@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 88 88" fill="none">
+  <defs>
+    <linearGradient id="glass">
+      <stop stop-color="#3096ff"/><stop offset=".22" stop-color="#79e6ff"/><stop offset=".54" stop-color="#178cf9"/><stop offset=".88" stop-color="#253cf1"/><stop offset="1" stop-color="#4b90ff"/>
+    </linearGradient>
+    <linearGradient id="surface" x1=".1" y1="0" x2=".84" y2=".85">
+      <stop stop-color="#c4faff"/><stop offset=".44" stop-color="#5cdbff"/><stop offset="1" stop-color="#3775ff"/>
+    </linearGradient>
+    <g id="disk">
+      <path d="M11 21h66v13c0 8-15 14-33 14s-33-6-33-14Z" fill="url(#glass)" stroke="#dafaff" stroke-width="1.3"/>
+      <ellipse cx="44" cy="21" rx="33" ry="14" fill="url(#surface)" stroke="#fff" stroke-width="1.5"/>
+      <path d="M19 26c-6-6 4-14 25-15" stroke="#fff" stroke-opacity=".72" stroke-width="2.3" stroke-linecap="round"/>
+      <path d="M22 35v6" stroke="#fff" stroke-opacity=".58" stroke-width="2.4" stroke-linecap="round"/>
+      <circle cx="63" cy="38.5" r="2.1" fill="#fff"/>
+      <circle cx="70" cy="35.6" r="2.1" fill="#fff"/>
+    </g>
+  </defs>
+  <use href="#disk" y="34" opacity=".95"/>
+  <use href="#disk" y="17" opacity=".93"/>
+  <use href="#disk"/>
+  <ellipse cx="44" cy="21" rx="10" ry="4.3" fill="#fff" fill-opacity=".82"/>
+</svg>

@@ -9,9 +9,9 @@
   <link rel="icon" href="icons/motor.svg?v=4" type="image/svg+xml">
   <link rel="preload" href="./fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="./style.css?v=4">
-  <link rel="stylesheet" href="./glass.css?v=4.1">
+  <link rel="stylesheet" href="./glass.css?v=5">
   <script type="module" src="./glass.js?v=3"></script>
-  <script type="module" src="./app.js?v=5"></script>
+  <script type="module" src="./app.js?v=6"></script>
 </head>
 <body data-view="landing">
   <header>
@@ -39,6 +39,7 @@
           <div id="stats"></div>
         </div>
       </div>
+      <section id="highlights" aria-label="Featured Motor capabilities"></section>
       <div class="heading browser">
         <h2>Model providers <small id="matches" aria-live="polite"></small></h2>
         <div class="filters" id="filter">
@@ -50,8 +51,10 @@
       <div id="vendors"></div>
     </section>
     <section id="featurePage" hidden>
-      <div class="heading"><h1>Feature guide</h1><a id="matrix" target="_blank" rel="noopener">Support matrix <span data-i="external"></span></a></div>
-      <p>Explore compatible recipes and open the Chinese setup guides. Test custom combinations in your environment.</p>
+      <div id="guideIntro">
+        <div class="heading"><h1>Feature guide</h1><a id="matrix" target="_blank" rel="noopener">Support matrix <span data-i="external"></span></a></div>
+        <p>Explore compatible recipes and open the Chinese setup guides. Test custom combinations in your environment.</p>
+      </div>
       <div id="featureIndex"></div>
     </section>
     <div id="builder" hidden>

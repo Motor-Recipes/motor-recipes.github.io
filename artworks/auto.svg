@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 88 88" fill="none">
+  <defs>
+    <linearGradient id="bar" x1=".25" y1="0" x2=".52" y2="1">
+      <stop stop-color="#8feaff"/><stop offset=".52" stop-color="#439efb"/><stop offset="1" stop-color="#2159ff"/>
+    </linearGradient>
+    <linearGradient id="side" x2=".1" y2="1">
+      <stop stop-color="#4189ff"/><stop offset="1" stop-color="#2228da"/>
+    </linearGradient>
+    <linearGradient id="arrow" x2="1" y2=".15">
+      <stop stop-color="#ffbb3b"/><stop offset="1" stop-color="#ff6e0a"/>
+    </linearGradient>
+  </defs>
+  <g stroke="#fff" stroke-opacity=".65" stroke-linejoin="round">
+    <g opacity=".72">
+      <path d="m9 56 12-5 10 4-12 6Z" fill="#98ebff"/>
+      <path d="m9 56 10 5v18L9 74Z" fill="url(#bar)"/>
+      <path d="m19 61 12-6v18l-12 6Z" fill="url(#side)"/>
+    </g>
+    <g opacity=".88">
+      <path d="m33 45 12-5 10 4-12 6Z" fill="#98ebff"/>
+      <path d="m33 45 10 5v29l-10-5Z" fill="url(#bar)"/>
+      <path d="m43 50 12-6v29l-12 6Z" fill="url(#side)"/>
+    </g>
+    <path d="m57 28 12-5 10 4-12 6Z" fill="#98ebff"/>
+    <path d="m57 28 10 5v46l-10-5Z" fill="url(#bar)"/>
+    <path d="m67 33 12-6v46l-12 6Z" fill="url(#side)"/>
+  </g>
+  <path d="M10 41Q33 35 49 14M35 14l18-4-2 17" stroke="url(#arrow)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
