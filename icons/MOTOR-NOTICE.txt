@@ -1,0 +1,10 @@
+Brand assets for Motor Recipes
+
+mindie-motor-logo.png is the unmodified MindIE Motor wordmark used in
+the Ascend/MindIE-Motor README and documentation, from
+https://gitcode.com/Ascend/MindIE-Motor/blob/62a2076c202f8d8721dce370ef3f71ff9535c75c/docs/zh/assets/mindie-motor-logo.png
+
+motor.svg is a compact vector rendering of the emblem for this site,
+based on the community wordmark. The original project is distributed
+under MulanPSL-2.0. See MulanPSL-2.0.txt. All marks belong to their
+respective owners. This independent site does not imply endorsement.

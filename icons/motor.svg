@@ -1,13 +1,27 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" fill="none">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="14 19 181 100" fill="none">
+  <title>MindIE Motor</title>
+  <!-- Compact mark for Motor Recipes, based on the community wordmark. See MOTOR-NOTICE.txt. -->
   <defs>
-    <linearGradient id="a" x1="0" y1="0" x2=".85" y2=".9">
-      <stop stop-color="#63c1ff"/><stop offset=".65" stop-color="#366bff"/><stop offset="1" stop-color="#424fe8"/>
+    <linearGradient id="fold" x1="104" y1="29" x2="124" y2="57" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#1d117f"/><stop offset=".52" stop-color="#2a15ac"/><stop offset="1" stop-color="#4430ea"/>
     </linearGradient>
-    <linearGradient id="b" x2="1" y2=".1">
-      <stop stop-color="#3454f9"/><stop offset="1" stop-color="#8286ff"/>
+    <linearGradient id="blue" x1="93" y1="21" x2="57" y2="86" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#401eee"/><stop offset=".52" stop-color="#203af7"/><stop offset="1" stop-color="#0878ff"/>
+    </linearGradient>
+    <linearGradient id="jet" x1="23" y1="107" x2="97" y2="78" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#3525e7"/><stop offset=".46" stop-color="#116cff"/><stop offset="1" stop-color="#00cdff"/>
+    </linearGradient>
+    <linearGradient id="return" x1="165" y1="37" x2="187" y2="97" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#5c1857"/><stop offset=".27" stop-color="#ae2746"/>
+      <stop offset=".63" stop-color="#ff641d"/><stop offset="1" stop-color="#ff9412"/>
+    </linearGradient>
+    <linearGradient id="orange" x1="157" y1="21" x2="128" y2="86" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#ff9710"/><stop offset="1" stop-color="#fe661d"/>
     </linearGradient>
   </defs>
-  <path fill="url(#b)" d="M12 6h7l5.5 17L31 6h6l3 28h-7.5l-1.4-13-6 13h-5L12 6Z"/>
-  <path fill="url(#a)" d="M0 34 10.5 7.6Q11.2 6 13 6h6L8.4 34Z"/>
-  <path fill="url(#a)" d="M15.6 34 27.4 7.5Q28.1 6 30 6h7L25 34Z"/>
+  <path fill="url(#fold)" d="M81 20.5h26q4 0 6.5 3l20 25L113 70z"/>
+  <path fill="url(#blue)" d="M36 91.5 74.7 25Q77 20.5 82 20.5h28q-2.6.1-5 5L82 67Q59 76 36 91.5Z"/>
+  <path fill="url(#jet)" d="M15 118Q52 78 100 68L88 87Q55 93 15 118Zm28-8Q64 95 87 88l-6 10q-15 1.5-38 12Z"/>
+  <path fill="url(#return)" d="m154 45 34-24.5 6 77h-34z"/>
+  <path fill="url(#orange)" d="m99 86 55-61.5q3.3-4 7.5-4H188l-51.5 62q-2.6 3.5-7 3.5Z"/>
 </svg>
