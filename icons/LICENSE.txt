@@ -1,5 +1,7 @@
-The DeepSeek, Qwen, Zhipu and MiniMax SVGs are from @lobehub/icons-static-svg 1.107.0
+The DeepSeek, Qwen and MiniMax SVGs are from @lobehub/icons-static-svg 1.107.0
 https://github.com/lobehub/lobe-icons
+The Z.ai SVG is adapted from the Z.ai logo.
+https://z-cdn.chatglm.cn/z-ai/static/logo.svg
 
 MIT License
 

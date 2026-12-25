@@ -38,13 +38,14 @@ $('theme').onclick = () => {
   try { localStorage.setItem('motor-ui',dark?'dark':'light'); } catch {}
 };
 
-const providerName = name => ({'通义千问':'Qwen','智谱 AI':'Zhipu AI'})[name]||name;
+const providerName = name => ({'通义千问':'Qwen','智谱 AI':'Z.ai'})[name]||name;
+const providerAlias = name => name==='智谱 AI'?'Zhipu Zhipu AI':'';
 const template = name => ({'PD 分离':'PD disaggregation','PD 混部':'PD hybrid','长上下文':'Long context','单容器':'Single container','UCM 多级缓存':'UCM tiered cache'})[name]||name;
 const providers = ['DeepSeek','智谱 AI','通义千问','MiniMax'];
 const href = state => permalink(state.r,state.platform)+queryFor(state);
 const plural = (n,what) => n+' '+what+(n===1?'':'s');
 const filter = (r,q) => q.trim().toLowerCase().split(/\s+/).every(term=>
-  [r.model,r.provider,providerName(r.provider),template(r.feature),r.feature,'Ascend '+r.hw,r.engine,r.backend,r.path].join(' ').toLowerCase().includes(term));
+  [r.model,r.provider,providerName(r.provider),providerAlias(r.provider),template(r.feature),r.feature,'Ascend '+r.hw,r.engine,r.backend,r.path].join(' ').toLowerCase().includes(term));
 const best = (list,ref=defaults) => {
   const rank = r => 8*(r.hw===ref.hw)+4*(r.engine===ref.engine)+2*(r.feature===ref.feature)+Number(r.ready);
   return [...list].sort((a,b)=>rank(b)-rank(a))[0];
@@ -402,7 +403,7 @@ function library() {
   const query=$('query').value.toLowerCase().trim().split(/\s+/);
   const hw=$('filterHw').value, state=$('filterStatus').value, feature=$('filterFeature').value;
   const results=recipes.filter(r=>{
-    const value=[r.provider,providerName(r.provider),r.model,r.hw,r.feature,template(r.feature),r.engine,r.backend,r.path].join(' ').toLowerCase();
+    const value=[r.provider,providerName(r.provider),providerAlias(r.provider),r.model,r.hw,r.feature,template(r.feature),r.engine,r.backend,r.path].join(' ').toLowerCase();
     return (!hw || hw===r.hw) && (!feature || feature===r.feature)
       && (!state || (state==='ready')===r.ready) && query.every(term=>value.includes(term));
   });
