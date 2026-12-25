@@ -123,7 +123,7 @@ nav::before{
   content:"";position:absolute;inset:4px auto 4px 4px;width:calc((100% - 8px)/3);
   transform:translateX(calc(100% * var(--index)));border-radius:inherit;pointer-events:none;
   background:var(--selection);box-shadow:var(--rim),0 2px 8px var(--cast),0 0 1px var(--shade);
-  transition:transform .43s var(--spring),scale .25s var(--spring)
+  transition:transform .43s cubic-bezier(.26,1.075,.42,1)
 }
 nav a,nav a[aria-current=page]{
   flex:1;border-radius:99px;height:37px;padding:0 3px;font-size:14px;font-weight:540;letter-spacing:-.015em
