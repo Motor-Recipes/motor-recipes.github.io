@@ -1,0 +1,33 @@
+name: Recipe Schema & Workflow Validation
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Validate recipes, records, digests, derived state, and anti-bloat gate
+        run: npm run recipe:validate
+
+      - name: Run workflow unit & post-processor tests
+        run: npm run workflow:test
+
+      - name: Run static site command checks
+        run: npm run site:check

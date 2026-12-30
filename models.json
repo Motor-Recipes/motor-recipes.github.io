@@ -1,0 +1,34 @@
+{
+  "schema_version": "0.3",
+  "generated_at": "2026-12-30T10:14:49.520Z",
+  "models_status": {},
+  "recipes": [
+    {
+      "id": "qwen3-8b/a3/vllm-ascend/agg/bf16",
+      "model": "Qwen3-8B",
+      "hardware": "A3",
+      "npu_count": 2,
+      "engine": "vllm-ascend",
+      "mode": "agg",
+      "precision": "bf16",
+      "recommended": false,
+      "features_enabled": [
+        "prefix_caching"
+      ],
+      "version_pairing": {
+        "vllm_ascend": "0.30.0.post2.dev518+g9191355fc",
+        "cann": "9.3.0.P253"
+      },
+      "valid_for_pairing": "vllm-ascend0.30.0.post2.dev518+g9191355fc+cann9.3.0.P253",
+      "status": "example",
+      "historical": false,
+      "last_record": "qwen3-8b-a3-vllm-agg-bf16-20261230-001",
+      "perf_summary": {
+        "ttft_p99_ms": 291.7,
+        "tpot_p99_ms": 53.7,
+        "output_token_throughput": 147.0736,
+        "goodput": 0.75
+      }
+    }
+  ]
+}

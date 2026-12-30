@@ -1,0 +1,50 @@
+recipe_schema_version: "0.3"
+id: qwen3-8b/a3/vllm-ascend/agg/bf16
+model:
+  name: Qwen3-8B
+  weights:
+    source: https://huggingface.co/Qwen/Qwen3-8B
+    revision: main
+    quant: bf16
+  accuracy_baseline:
+    reference: model-card
+    scores: {}
+hardware:
+  series: A3
+  npu_count: 2
+  interconnect: HCCS
+engine:
+  name: vllm-ascend
+mode: agg
+precision: bf16
+recommended: false
+features_enabled:
+  - prefix_caching
+constraints: []
+known_issues:
+  - symptom: 短 max_tokens（如 64）冒烟请求输出停留在 <think> 思考段且 finish_reason 为 length
+    root_cause: Qwen3-8B 默认启用思考模式，短生成上限会被思维链占满
+    workaround: 冒烟校验使用 max_tokens >= 256 或在请求参数中显式关闭思考模式
+version_pairing:
+  vllm_ascend: 0.30.0.post2.dev518+g9191355fc
+  cann: 9.3.0.P253
+deploy_artifact:
+  type: vllm-serve
+  path: ./deploy.yaml
+  images:
+    engine: sha256:03b6bd86fdbf2e82e9e1e03ac4824a3148f6da26756a975afb3052b2a1baf3e2
+    overlay: null
+  required_capabilities:
+    - npu-smi
+config_digest: sha256:332772399dc1e6892624f95495a0970ef5f0882479073b2f7bf8687740c6f772
+verification:
+  coverage:
+    - deployment
+    - functional
+    - accuracy
+    - performance
+  status: example
+  last_record: qwen3-8b-a3-vllm-agg-bf16-20261230-001
+  valid_for_pairing: vllm-ascend0.30.0.post2.dev518+g9191355fc+cann9.3.0.P253
+lifecycle:
+  historical: false

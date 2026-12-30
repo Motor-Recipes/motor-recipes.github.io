@@ -1,0 +1,19 @@
+{
+  "name": "motor-recipes",
+  "version": "0.3.0",
+  "private": true,
+  "type": "module",
+  "description": "Motor-Recipes schema validation, config digest, status derivation, and AISBench post-processing workflow",
+  "scripts": {
+    "site:check": "node tools/check.mjs",
+    "recipe:validate": "node tools/workflow/validate.mjs",
+    "recipe:sync": "node tools/workflow/sync-state.mjs",
+    "workflow:test": "node tools/workflow/test.mjs",
+    "check:all": "npm run recipe:validate && npm run workflow:test && npm run site:check"
+  },
+  "dependencies": {
+    "canonicalize": "^2.0.0",
+    "yaml": "^2.7.0",
+    "zod": "^4.6.7"
+  }
+}

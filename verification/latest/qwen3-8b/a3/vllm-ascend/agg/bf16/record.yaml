@@ -1,0 +1,147 @@
+record_schema_version: "0.3"
+record_id: qwen3-8b-a3-vllm-agg-bf16-20261230-001
+recipe_id: qwen3-8b/a3/vllm-ascend/agg/bf16
+config_digest: sha256:332772399dc1e6892624f95495a0970ef5f0882479073b2f7bf8687740c6f772
+run:
+  verifier:
+    org: motor-recipes
+    identity: manual-probe
+  timestamp: 2026-12-30T17:52:00+08:00
+  purpose: exemplar
+  run_id: manual-20261230-01
+environment:
+  npu:
+    model: A3
+    count: 2
+    interconnect: HCCS
+  stack:
+    vllm: 0.35.0+empty
+    vllm_ascend: 0.30.0.post2.dev518+g9191355fc
+    cann: 9.3.0.P253
+    driver: 26.1.1
+    firmware: null
+    images:
+      engine: sha256:03b6bd86fdbf2e82e9e1e03ac4824a3148f6da26756a975afb3052b2a1baf3e2
+      overlay: null
+  weights:
+    revision: main
+    quant: bf16
+  tools:
+    aisbench: 3.1.20261013
+    inference_perf: null
+workload: synthetic-512-128-c8
+checks:
+  - phase: deployment
+    checks:
+      - id: service_ready
+        verdict: pass
+        evidence: deploy.log
+      - id: capability_npu_smi
+        verdict: pass
+        evidence: capability.log
+  - phase: functional
+    checks:
+      - id: smoke_chat
+        verdict: pass
+        evidence: smoke.log
+      - id: feature_prefix_caching
+        feature: prefix_caching
+        verdict: pass
+        evidence: metrics.log
+        note: vllm:prefix_cache_queries_total=9841, vllm:prefix_cache_hits_total=1024
+  - phase: accuracy
+    checks:
+      - id: gsm8k
+        dataset:
+          name: gsm8k
+          version: null
+          samples: 0
+        eval_config_digest: null
+        comparable: unknown
+        metrics:
+          score: null
+          baseline: null
+          deviation: null
+        threshold:
+          max_deviation: 0.02
+        verdict: untested
+        evidence: null
+  - phase: performance
+    workload: synthetic-512-128-c8
+    metrics:
+      ttft_ms:
+        avg: 217.1
+        median: 211.7
+        p99: 291.7
+      tpot_ms:
+        avg: 52.9
+        median: 52.9
+        p99: 53.7
+      itl_ms:
+        avg: 52
+        median: 52.3
+        p99: 61.1
+      e2el_ms:
+        avg: 6930.8
+        median: 6943.5
+        p99: 7047.7
+      input_token_throughput: 627.0019
+      output_token_throughput: 147.0736
+      total_token_throughput: 774.0756
+      request_throughput: 1.149
+      total_requests: 16
+      success_requests: 16
+      failed_requests: 0
+      benchmark_duration_s: 13.925
+      concurrency: 7.9635
+      max_concurrency: 8
+      goodput: 0.75
+    thresholds:
+      ttft_p99_ms: 2000
+      tpot_ms: 53.5
+      itl_ms: null
+    verdict: pass
+artifacts:
+  commands:
+    - purpose: deploy
+      argv:
+        - vllm
+        - serve
+        - "{{WEIGHTS_PATH}}"
+        - --served-model-name
+        - Qwen3-8B
+        - --tensor-parallel-size
+        - "2"
+        - --max-model-len
+        - "4096"
+        - --gpu-memory-utilization
+        - "0.85"
+        - --enforce-eager
+      expected: GET /v1/models returns 200 OK with Qwen3-8B
+    - purpose: perf
+      argv:
+        - ais_bench
+        - qwen3_perf_cfg.py
+        - -m
+        - perf
+        - --num-warmups
+        - "2"
+      expected: 16/16 requests succeed with zero failures
+  artifact_base_url: https://github.com/Motor-Recipes/motor-recipes.github.io/releases/tag/p1-probe-placeholder
+  ci_log_url: null
+  raw_log: run.log
+  tool_output: synthetic_512_128.json
+  tool_csv: synthetic_512_128.csv
+  accuracy_summary: null
+  details: aisbench_details.jsonl.gz
+  details_db: null
+  report_ctrf: report.ctrf.json
+  report: synthetic_512_128_plot.html
+verdict_summary:
+  aggregation: worst-first
+  untested:
+    - accuracy:gsm8k
+  overall: partial
+status_effect:
+  promotes_to: example
+  valid_for_pairing: vllm-ascend0.30.0.post2.dev518+g9191355fc+cann9.3.0.P253

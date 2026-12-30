@@ -1,0 +1,9 @@
+# Single-node vllm-ascend deploy configuration for Qwen3-8B (A3, TP=2, BF16)
+model: "{{WEIGHTS_PATH}}"
+served-model-name: Qwen3-8B
+host: 127.0.0.1
+port: 18000
+tensor-parallel-size: 2
+max-model-len: 4096
+gpu-memory-utilization: 0.85
+enforce-eager: true
