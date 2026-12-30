@@ -1,0 +1,365 @@
+# Recipe 与验证记录 Schema 规范
+
+- **文档状态**：P0 评审版（结构与规则已冻结；阈值数值待 P1 样板实测后回填）
+- **配套文档**：[01 · 总体定位与架构设计](./01-architecture-overview.md) ｜ [03 · 站点负载与存储架构设计](./03-site-and-storage.md)
+
+---
+
+## 1. Recipe Schema（`recipe.yaml`）
+
+### 1.1 设计原则
+
+1. **五维键唯一**：一条 Recipe 唯一对应一个可部署、可验证的档位：`模型 × 硬件 × 引擎 × 模式 × 精度`。
+2. **路径即键**：仓库路径与站点 URL 同源，模型段不可省略：
+   `recipes/<model>/<hardware>/<engine>/<mode>/<precision>/recipe.yaml`
+3. **派生状态只读**：`verification.*` 与 `lifecycle.historical` 由工具根据验证记录与判定规则自动计算回写，严禁手写。
+4. **例外与失败知识显式入库**：特性互斥约束（`constraints`）、踩坑记录（`known_issues`）、硬件能力门槛（`required_capabilities`）全部结构化声明，不依赖口口相传。
+
+### 1.2 标准结构与样例（以 DeepSeek-V4.1 为例）
+
+> 字段归属：`[全局结构]` 由本规范冻结；`[模型级]` 同模型各档位共享；`[档位级]` 每档填写；`[派生只读]` 由校验/发布工具计算。
+
+```yaml
+recipe_schema_version: "0.3"                                 # [全局结构]
+
+id: deepseek-v4.1-flash/a3/motor/pd-disagg/w8a8              # [档位级] 五维键，与目录路径和 URL 逐段一致
+config_digest: sha256:<...>                                  # [派生只读] 顶层配置指纹（RFC 8785 JCS，见 1.4）
+
+model:
+  name: DeepSeek-V4.1-Flash                                  # [模型级]
+  weights:
+    source: <官方 HF / ModelScope repo 或内部权重地址>
+    revision: <权重版本或 commit>
+    quant: w8a8                                              # 必须与五维键中的 precision 一致
+  accuracy_baseline:                                         # [模型级] 各档位共享
+    reference: model-card                                    # model-card | gpu-measured
+    scores:                                                  # 样板实测后回填，如 {gsm8k: 0.87}
+      {}
+
+hardware:
+  series: A3                                                 # [档位级] 枚举：A2 | A3 | 950（950DT 作变体注记）
+  npu_count: 32                                              # 如 1P1D × 16 卡
+  interconnect: HCCS                                         # HCCS | RoCE | UB 等拓扑描述
+
+engine:
+  name: motor                                                # [档位级] 枚举：motor | vllm-ascend | sglang
+
+mode: pd-disagg                                              # [档位级] 枚举：agg | agg-multinode | pd-disagg | pd-hybrid（epd-disagg 预留 v2）
+precision: w8a8                                              # [档位级] 必须与 model.weights.quant 一致
+
+recommended: true                                            # [档位级] 推荐档位标记；验证与特性断言仅覆盖推荐档位
+recommended_reason: MindIE Motor A3 典配主力 PD 分离组合      # recommended=true 时必填
+
+features_enabled:                                            # [档位级] 必须全部属于 1.3 冻结词汇表
+  - kv_pooling
+  - kv_affinity
+
+constraints:                                                 # [档位级] 显式特性互斥/必需条件声明
+  - conflict: [spec_decode, kv_tiering]
+    reason: 投机解码与分层 KV 缓存在当前版本存在并发冲突
+    required: 启用分层缓存时必须关闭投机解码
+
+known_issues:                                                # [档位级] 真实诊断过的失败知识（坑表）
+  - symptom: <典型失败现象>
+    root_cause: <根因定位>
+    workaround: <规避方法或必需参数>
+
+version_pairing:                                             # [档位级] 当前 Motor 最新主版本推荐配套（单组）
+  motor: "<最新主版本>"                                       # engine=vllm-ascend 单机无 Motor 时可省略
+  vllm_ascend: "<配套版本>"
+  cann: "<配套版本>"
+  # 集群组件（如 MindCluster）及驱动/固件要求只引用环境层配套表，不在此维护
+
+deploy_artifact:                                             # [档位级] 可部署工件（命令与配置同源生成）
+  type: motor-json                                           # motor-json | vllm-serve | sglang
+  path: ./deploy.yaml                                        # 或 user_config.json / serve 配置
+  images:                                                    # 镜像双指纹锁定；原厂镜像不 fork
+    engine: sha256:<...>                                     # 底座引擎镜像 digest
+    overlay: sha256:<...>                                    # 调度/附加层镜像 digest；单机无附加层时键必须存在且填 null
+  required_capabilities:                                     # 硬件/传输能力门槛；缺能力启动即 fail-fast
+    - hccs
+
+verification:                                                # [派生只读] 由验证记录 + 判定规则自动回写，手写拒绝
+  coverage: [deployment, functional, accuracy, performance]
+  status: example                                            # supported | example | untested | failed
+  last_record: <record_id>
+  valid_for_pairing: <主配套规范化字符串>
+
+lifecycle:                                                   # [派生只读]
+  historical: false                                          # 主版本配套升级后置 true 并归档
+```
+
+### 1.3 冻结枚举与源字段映射
+
+#### 1) 拓扑模式（`mode`）与历史配置映射
+
+`mode` 只描述部署拓扑，**KV 池化/分层归特性维（`features_enabled`）**，避免拓扑枚举组合爆炸。
+
+- **v1 冻结枚举**：`agg`（单机聚合）｜ `agg-multinode`（多机聚合/跨节点 TP）｜ `pd-disagg`（PD 分离）｜ `pd-hybrid`（PD 混部）
+- **v2 预留**：`epd-disagg`（多模态 EPD 分离，当前暂缓）
+- **硬件统一口径**：`hardware.series` 枚举为 `A2 | A3 | 950`（历史目录中的 `A5` 映射为 `950`，`950DT` 作变体注记）。
+
+| 既有配方形态 | 映射目标 |
+| --- | --- |
+| PD 分离 | `mode: pd-disagg` |
+| PD 混部 | `mode: pd-hybrid` |
+| 单容器部署（`single_container`） | `mode: agg`（具体部署形态在 `deploy_artifact` 注明） |
+| 长上下文配置 | 不是 `mode`；归为上下文长度参数 + `recommended_reason` |
+| UCM 多级缓存 | `mode: pd-disagg` + `features_enabled: [kv_pooling, kv_tiering]` |
+
+#### 2) 特性词汇表（`features_enabled` v1 首批 9 项）
+
+`features_enabled`、`constraints` 及特性级验证 check 均只允许引用下列规范名；其余 Motor 特性（如动态分桶、容器快照、D2D 权重加载、DP 域缩容、ScaleP2D、引擎快恢、自动扩缩容、虚推探针、链路追踪、数据混淆等）预留按需增补。
+
+| 规范名 | Motor 既有配置 ID | vLLM-Ascend YAML Key | 说明 |
+| --- | --- | --- | --- |
+| `kv_affinity` | `affinity` | — | KV 亲和路由（vLLM 引擎下联动 Render） |
+| `rate_limit` | `limit` | — | 入口服务限流（超限返回 HTTP 429） |
+| `ha_failover` | `standby` | — | Controller / Coordinator 主备倒换 |
+| `spec_decode` | —（引擎能力） | `spec_decoding` | 投机解码（MTP / Draft） |
+| `kv_pooling` | `pool` | — | KV Cache 池化（backend 支持 memcache / mooncake / yuanrong / ucm） |
+| `kv_tiering` | `pool`（`backend=ucm`） | — | KV 多级分层存储（仅 UCM 含 Cache + POSIX 分层） |
+| `kv_migration` | `migration` | — | 故障重配置或缩容前 KV 迁移（依赖 `kv_pooling` 且限 memcache） |
+| `prefix_caching` | — | `prefix_caching` | 引擎级前缀缓存 |
+| `async_scheduling` | — | `async_scheduling` | 异步调度 |
+
+**已知典型互斥约束**（写入对应档位的 `constraints`）：
+- 容器快照与 `kv_pooling` / DP 域缩容 / 引擎快恢 / D2D 权重加载互斥；
+- D2D 权重加载与 DP 域缩容互斥；
+- SGLang 引擎仅支持 Motor 特性子集（PD、插件、KV 亲和、扩缩容、重调度、重启、主备、健康探测、限流）；
+- Docker 部署排除依赖 K8s 的特性（`kv_migration`、扩缩容、容器快照、实例重调度、快恢、ScaleP2D、DP 域缩容）。
+
+### 1.4 配置指纹与配套标识规则
+
+- **`config_digest`（顶层字段）**：
+  - 计算公式：`sha256(RFC 8785 JCS(入参对象))`
+  - **入参范围**：`deploy_artifact` 实际内容 + `features_enabled` + `images`（含 `engine` 与 `overlay`）+ `version_pairing` + `model.weights.{revision, quant}` + `hardware.{series, npu_count, interconnect}` + `required_capabilities` + `constraints`。
+  - **确定性要求**：序列化严格遵循 **RFC 8785 (JCS)**；集合类数组（`features_enabled`、`required_capabilities`）计算前按字典序排序并去重；修改任一入参即产生新指纹，旧验证记录自动失效。
+- **`valid_for_pairing`**：
+  - 标准格式：`motor<ver>+vllm-ascend<ver>+cann<ver>`（如 `motor3.2.0+vllm-ascend0.30.0+cann9.2.1`）；
+  - 单引擎变体（`engine=vllm-ascend` 且无 Motor）：省略 `motor` 段，记为 `vllm-ascend<ver>+cann<ver>`。
+
+### 1.5 机器互锁校验规则（基于 `zod`）
+
+校验逻辑以 **zod** 为唯一契约，本地单条命令与 CI 均强制执行，任一违反即阻断合入：
+
+1. `id` 与仓库目录路径、URL 逐段一致（模型段不可省略）；
+2. `precision === model.weights.quant`；
+3. `features_enabled` 及 `constraints` 中引用的所有特性名必须属于冻结词汇表；
+4. `mode`、`hardware.series`、`engine.name` 必须属于各自冻结枚举；
+5. `version_pairing` 必含引擎主体版本与 `cann`（单机无 Motor 时允许省略 `motor`）；
+6. `deploy_artifact.type` 与 `engine.name` 匹配；`config_digest` 由工具自动计算，手写拒绝；
+7. `verification.*` 与 `lifecycle.historical` 为派生只读字段，手写拒绝；
+8. `recommended === true` 时必须提供非空 `recommended_reason`；
+9. `images.overlay` 键必须存在，无附加层统一填 `null`（禁止省略该键，防止跨语言哈希漂移）。
+
+---
+
+## 2. 验证记录 Schema（`record.yaml`）
+
+### 2.1 设计原则
+
+1. **强绑定**：每条记录绑定 `recipe_id` 与 `config_digest`，配置变化即需重验。
+2. **四层独立校验**：`deployment` → `functional`（含特性生效断言）→ `accuracy` → `performance`，每层独立产出 `verdict`。
+3. **指标与判定解耦**：`metrics` 记录客观测量值，`thresholds` 与 `verdict` 独立表达规则；调整及格线无需重跑真机。
+4. **双层证据**：结构化摘要（`record.yaml`）进 Git 仓库；原始日志、工具原生输出、逐请求明细与 CTRF 导出视图存外部存储，通过 `artifact_base_url` 溯源（物理分置见 [03 文档](./03-site-and-storage.md)）。
+5. **最差优先（worst-first）且未测不等于通过**：任一项 `fail` 即整体 `fail`；存在 `untested` 至多 `partial`。
+6. **不可篡改、可审计更正**：历史误报通过独立 `corrections.json` 追加改判，不覆写原始记录。
+
+### 2.2 标准结构
+
+> 仓库路径：`verification/latest/<recipe-id>/record.yaml`（里程碑发布归档至 `verification/releases/<valid_for_pairing>/<recipe-id>/record.yaml`）。
+
+```yaml
+record_schema_version: "0.3"
+
+record_id: dsv41f-a3-motor-pd-w8a8-20261230-001
+recipe_id: deepseek-v4.1-flash/a3/motor/pd-disagg/w8a8
+config_digest: sha256:<...>                                  # 必须与 G1 顶层 config_digest 一致
+
+run:
+  verifier: {org: <组织>, identity: <执行人或系统>}
+  timestamp: 2026-12-30T10:00:00+08:00
+  purpose: exemplar                                          # exemplar | regression | revalidation
+  run_id: manual-20261230-01                                 # P1 人工跑用 manual-YYYYMMDD-NN；P2 CI 填 workflow run ID
+
+environment:                                                 # 环境快照：只记录，不负责搭建
+  npu: {model: A3, count: 32, interconnect: HCCS}
+  stack:
+    motor: "<最新主版本>"
+    vllm_ascend: "<配套版本>"
+    cann: "<配套版本>"
+    driver: <驱动版本>
+    firmware: <固件版本>
+    images:
+      engine: sha256:<...>
+      overlay: sha256:<...>                                  # 键必存在，单机无附加层填 null
+  weights: {revision: <权重版本>, quant: w8a8}
+  tools:
+    aisbench: v3.1-20261217-master                           # 主力工具（钉死 tag 或 commit）
+    inference_perf: null                                     # 备选工具
+
+workload: chat-1k1k-c64                                      # 引用第 3 节命名 Profile
+
+checks:
+  - phase: deployment
+    checks:
+      - {id: service_ready, verdict: pass, evidence: deploy.log}          # evidence 均相对 artifact_base_url 解析
+      - {id: capability_hccs, verdict: pass, evidence: capability.log}    # 与 required_capabilities 一一对应
+
+  - phase: functional
+    checks:
+      - {id: smoke_chat, verdict: pass, evidence: smoke.log}
+      - id: feature_kv_affinity                                           # 与 features_enabled 对应
+        feature: kv_affinity
+        verdict: pass
+        evidence: kv_affinity.log
+
+  - phase: accuracy
+    checks:
+      - id: gsm8k
+        dataset: {name: gsm8k, version: <版本>, samples: <样本数>}
+        eval_config_digest: sha256:<...>                                  # 圈定解码参数、few-shot、模板、提取器与评测器版本
+        comparable: true                                                  # true | false | unknown（无配置信息的外部基线标 false/unknown）
+        metrics: {score: 0.86, baseline: 0.87, deviation: -0.01}
+        threshold: {max_deviation: 0.02}                                  # [数值待样板回填]
+        verdict: pass
+
+  - phase: performance
+    workload: chat-1k1k-c64
+    metrics:                                                              # 对齐 AISBench 输出；最终 key 与空响应口径在 P1 首跑核对
+      ttft_ms: {avg: <...>, median: <...>, p99: <...>}
+      tpot_ms: {avg: <...>, median: <...>, p99: <...>}
+      itl_ms: {avg: <...>, median: <...>, p99: <...>}
+      e2el_ms: {avg: <...>, median: <...>, p99: <...>}
+      output_token_throughput: <...>                                      # Token/s
+      total_token_throughput: <...>                                       # Token/s
+      request_throughput: <...>                                           # Requests/s
+      total_requests: <...>
+      success_requests: <...>
+      failed_requests: <...>
+      benchmark_duration_s: <...>
+      concurrency: <...>
+      goodput: <...>                                                      # 派生值：由 aisbench_details.jsonl.gz 逐请求计算，严禁由分位数推导
+    thresholds:                                                           # [数值待样板回填]
+      ttft_p99_ms: 2000
+      itl_ms: 25
+    verdict: pass
+
+verdict_summary:                                             # [派生只读]
+  aggregation: worst-first
+  untested: []                                               # 显式列出未测层/项；UNTESTED 永不等于 pass
+  overall: pass                                              # pass | partial | fail
+
+artifacts:
+  commands:                                                  # 实际执行的完整命令（argv 结构化）
+    - {purpose: deploy, argv: [...], expected: <成功判据>}
+    - {purpose: perf, argv: [...], expected: <成功判据>}
+  artifact_base_url: <外部存储本次 run 目录 HTTPS URL>         # P1 为私仓 Release/内部存储；P2 为 OBS
+  ci_log_url: null                                           # 可选；P1 人工跑填 null，P2 填 CI 日志 URL
+  raw_log: run.log                                           # 以下均位于 artifact_base_url 下，不进 Git 仓库
+  tool_output: aisbench.json
+  details: aisbench_details.jsonl.gz                         # 强制 gzip，goodput 唯一计算源
+  report_ctrf: report.ctrf.json                              # CTRF 标准化导出视图
+  report: null                                               # 可选可视化报告链接
+
+status_effect:                                               # [派生只读]
+  promotes_to: supported
+  valid_for_pairing: <主配套规范化字符串>
+```
+
+### 2.3 状态推导与聚合规则
+
+#### 1) 档位四态定义（`G1.verification.status`）
+
+| 状态 | 触发条件 |
+| --- | --- |
+| `supported` | 推荐档位 + 当前主配套有效期内 + 四层检查全部 `pass` |
+| `example` | 部署（+功能）`pass`，但精度/性能未测或未达及格线（`untested` 须显式列出） |
+| `untested` | 无任何验证记录 |
+| `failed` | 任一层检查 `fail` 或经审计改判为 `fail`（绝不降级伪装成 `example`；前端展示形态可在 P2 细化） |
+
+- **版本过期降级**：主版本配套升级导致 `valid_for_pairing` 失配时，历史记录标 `lifecycle.historical: true`，档位状态降级直至重验。
+- **模型级聚合（目录页汇总用）**：取该模型下**所有推荐档位**状态的 `worst-first` 聚合（任一 `failed` 则模型不标通过；存在 `untested` 至多 `partial`；全 `supported` 才标 `supported`）。非推荐档位不参与模型汇总，但在详情页显式列出。
+
+#### 2) CTRF 导出契约
+
+- **`record.yaml` 为真相源**，包含 `config_digest`、`valid_for_pairing`、`worst-first` 等业务语义；
+- **`report.ctrf.json` 为每轮 checks 的标准导出视图**，随原始产物归档，供通用测试工具消费。由于 CTRF 枚举为 `passed | failed | skipped | pending | other`（无 `untested`），映射规则冻结为 **`untested → pending`**，`record.yaml` 继续保留 `untested: []` 以维持“未测不等于通过”。
+
+### 2.4 误报审计更正机制（`verification/corrections.json`）
+
+发现历史“假通过”时，向 `verification/corrections.json` 追加条目，不覆盖原始记录：
+
+```yaml
+- workflow_run_id: <被改判的 run_id>
+  recipe_id: <精确五维键>
+  params_sha256: <与 config_digest 同源同算法>  # 指纹匹配才生效，不误伤后续重跑
+  evidence_url: <指向失败日志的外部链接>
+  original_verdict: pass
+  corrected_verdict: fail
+  reason: <如"回答返回 null content 且被截断">
+  auditor: {org: <组织>, identity: <审计人>}
+  timestamp: 2026-12-30T14:00:00+08:00
+```
+
+- 审计更正生效后，工具按 2.3 重新推导档位及模型级状态；
+- 预留按 `image_digest` 批量标失效/召回接口，以应对基础镜像爆出共性缺陷的场景。
+
+---
+
+## 3. 验证方法与负载 Profile 基线
+
+### 3.1 工具链选型
+
+- **主力工具**：**AISBench**（`ais_bench_benchmark`）统一承担精度与性能压测，版本钉死实际发行版（当前基准 `v3.1-20261217-master`，P1 首跑时钉死具体 tag/commit）；`inference-perf` 作备选。
+- **`goodput` 计算契约**：AISBench 无原生 goodput 字段，必须基于落盘的逐请求明细 `aisbench_details.jsonl.gz` 逐条判断是否同时满足 `TTFT ≤ 阈值` 且 `ITL/TPOT ≤ 阈值`，**禁止从聚合分位数与成功请求数近似推算**。
+
+### 3.2 首批命名负载 Profile
+
+| Profile ID | 定位 | 参数定义 | 说明 |
+| --- | --- | --- | --- |
+| `chat-1k1k-c64` | 常规对话压测 | 固定 ISL=1024 / OSL=1024，并发 64，持续时长 ≥10 min，warmup ≥128 请求（≥2×并发）或按时长预热 | v1 提案值，P1 样板实测后微调 |
+| `agentic-multiturn` | 多轮智能体压测 | **v1 优先采用 AISBench 原生 ShareGPT / MT-Bench 多轮配置**（并发、时长与切分于 P1 首跑定稿） | 合成跨会话长前缀负载（源自 vLLM Mooncake Store 基准：10K 首轮 + 20K 共享前缀 + 每轮 ~2K 输入/900 输出 × ≤30 轮）留待需要专项验证 KV 池化/亲和命中率时启用 |
+
+### 3.3 防误报冒烟、特性生效断言与薄预检
+
+1. **任务级冒烟防误报**：仅 `/v1/models` 响应、无实际推理请求、返回错误 JSON/空内容、`curl` 退出码为 0 均不算通过，必须校验真实的任务生成结果；页面须明示“冒烟通过不代表精度达标”。
+2. **特性级生效断言**（“回答正确不证明特性在工作”）：
+   - **PD 分离**：校验 Decode 侧外部 KV 命中率 / P→D 交接计数，而非仅看回答正确；
+   - **KV 池化 / 分层**：校验池化命中或落层计数；
+   - **投机解码（`spec_decode`）**：复用 AISBench `--spec-decode`（对服务 Prometheus `/metrics` 做前后快照 delta 采接受率、接受长度与 draft 计数）；Motor PD 场景下须核实对接 Coordinator 聚合观测端口（默认 `:1027/metrics`）；
+   - **KV 亲和（`kv_affinity`）**：Prometheus 前缀命中指标仅作辅助，须结合调度/路由日志确认亲和生效；
+   - **服务限流（`rate_limit`）**：以超限返回 HTTP `429` 及 `X-RateLimit-*` 响应头为主要判据。
+3. **部署层薄预检**：将 `required_capabilities` 一一映射为部署层 capability check（如 `capability_rdma` 探针读 `sysfs` / `ibstat` / `hccn_tool`），缺能力即 fail-fast，不建设重型集群诊断工具。
+
+---
+
+## 4. 存量配方迁移与信任降级规则
+
+将既有 vLLM-Ascend YAML 或 Motor 典配迁入本体系时，遵守统一映射与降级红线：
+- **状态一律降级不继承**：外部标注的 `verified` / `experimental` 属于贡献者声明，无四层结构化记录支撑，迁入后一律记为 `untested` 或 `example`，经本体系重验后才可晋级 `supported`；
+- **旧文档性能/精度数字只作参考**：缺少数据集版本、样本数与 `eval_config_digest` 的历史数字不参与自动判定；
+- **模板语法对齐**：沿用 `%%CONFIG:key%%...%%/CONFIG:key%%` 特性开关与 `{{name}}` 占位符语法，配合渲染护栏（占位符不给默认值、拒绝残留占位符与未知参数）。
+
+---
+
+## 5. 关键设计决策摘要（ADR）与 P1 待回填项
+
+### 5.1 关键设计决策（ADR）
+
+| 决策 | 核心理由 |
+| --- | --- |
+| 路径即五维键 | 消灭计数口径混乱与缺模型段深链接，目录天然对应 URL |
+| KV 池化/分层归特性维而非 `mode` | 保持拓扑轴简洁（4 个枚举），与 Motor 既有配置器同构，避免组合爆炸 |
+| `goodput` 强制由逐请求明细计算 | 聚合分位数无法数学推导联合 SLO 达标率；明细 gzip 存外部存储控制成本 |
+| `record.yaml` 为真相源、CTRF 作导出视图 | CTRF 缺少 `untested`、配置指纹与 `worst-first` 语义，不能替代主记录 |
+| 四态 + `lifecycle.historical` | 实测/审计失败落入 `failed` 不与 `example` 混淆，版本过期由 `historical` 独立表达 |
+| 校验实现选型 **zod** | 与 P2 Astro + TypeScript 站点栈统一，直接复用 vLLM-Ascend 互锁校验模式 |
+
+### 5.2 P1 样板实跑待回填清单（仅 4 项）
+
+1. **AISBench 输出口径对齐**：实跑 `DeepSeek-V4.1` 第一份 `aisbench.json`，锁定真实字段名、空响应统计归属及 `--spec-decode` 对接 Coordinator `:1027/metrics` 行为；
+2. **`agentic-multiturn` 执行参数**：选定 ShareGPT 或 MT-Bench，补全数据集切分、并发、时长与 warmup；
+3. **特性断言预期值与探针权限**：实测固化 `kv_affinity`、`rate_limit` 等断言输出及容器内 RDMA 探针权限；
+4. **及格线数值与基线**：回填 TTFT/ITL 阈值、精度偏差容忍度与 `accuracy_baseline`，第二模型试接入验证后定稿。
