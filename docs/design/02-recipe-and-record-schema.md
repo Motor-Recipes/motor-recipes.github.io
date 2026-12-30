@@ -1,6 +1,6 @@
 # Recipe 与验证记录 Schema 规范
 
-- **文档状态**：P0 评审版（结构与规则已冻结；阈值数值待 P1 样板实测后回填）
+- **文档状态**：P0 评审版（结构与规则已冻结；AISBench 3.1 输出结构、逐请求 `goodput` 数据源与单机探针口径已按 A3 `Qwen3-8B` 实测对齐，阈值与 Motor 多机特性断言待 `DeepSeek-V4.1` 样板实测后回填）
 - **配套文档**：[01 · 总体定位与架构设计](./01-architecture-overview.md) ｜ [03 · 站点负载与存储架构设计](./03-site-and-storage.md)
 
 ---
@@ -190,13 +190,13 @@ environment:                                                 # 环境快照：�
     vllm_ascend: "<配套版本>"
     cann: "<配套版本>"
     driver: <驱动版本>
-    firmware: <固件版本>
+    firmware: null                                           # 固件版本；npu-smi board 返回 NA 时统一规范化为 null
     images:
       engine: sha256:<...>
       overlay: sha256:<...>                                  # 键必存在，单机无附加层填 null
   weights: {revision: <权重版本>, quant: w8a8}
   tools:
-    aisbench: v3.1-20261217-master                           # 主力工具（钉死 tag 或 commit）
+    aisbench: 3.1.20261013                                   # 主力工具（钉死 pip 发行版本或 commit）
     inference_perf: null                                     # 备选工具
 
 workload: chat-1k1k-c64                                      # 引用第 3 节命名 Profile
@@ -221,28 +221,31 @@ checks:
         dataset: {name: gsm8k, version: <版本>, samples: <样本数>}
         eval_config_digest: sha256:<...>                                  # 圈定解码参数、few-shot、模板、提取器与评测器版本
         comparable: true                                                  # true | false | unknown（无配置信息的外部基线标 false/unknown）
-        metrics: {score: 0.86, baseline: 0.87, deviation: -0.01}
+        metrics: {score: 0.86, baseline: 0.87, deviation: -0.01}          # 统一归一化为 [0, 1] 浮点（AISBench summary_*.csv 百分制入库 ÷100）
         threshold: {max_deviation: 0.02}                                  # [数值待样板回填]
         verdict: pass
 
   - phase: performance
     workload: chat-1k1k-c64
-    metrics:                                                              # 对齐 AISBench 输出；最终 key 与空响应口径在 P1 首跑核对
-      ttft_ms: {avg: <...>, median: <...>, p99: <...>}
-      tpot_ms: {avg: <...>, median: <...>, p99: <...>}
-      itl_ms: {avg: <...>, median: <...>, p99: <...>}
-      e2el_ms: {avg: <...>, median: <...>, p99: <...>}
-      output_token_throughput: <...>                                      # Token/s
-      total_token_throughput: <...>                                       # Token/s
-      request_throughput: <...>                                           # Requests/s
-      total_requests: <...>
-      success_requests: <...>
-      failed_requests: <...>
-      benchmark_duration_s: <...>
-      concurrency: <...>
-      goodput: <...>                                                      # 派生值：由 aisbench_details.jsonl.gz 逐请求计算，严禁由分位数推导
+    metrics:                                                              # 按 AISBench 3.1 实测映射：延迟分位数取 *.csv，吞吐/计数取 *.json（见 3.1）
+      ttft_ms: {avg: <...>, median: <...>, p99: <...>}                    # 来源：<dataset>.csv TTFT 行（去 " ms"）
+      tpot_ms: {avg: <...>, median: <...>, p99: <...>}                    # 来源：<dataset>.csv TPOT 行（去 " ms"）
+      itl_ms: {avg: <...>, median: <...>, p99: <...>}                     # 来源：<dataset>.csv ITL 行（去 " ms"）
+      e2el_ms: {avg: <...>, median: <...>, p99: <...>}                    # 来源：<dataset>.csv E2EL 行（去 " ms"）
+      input_token_throughput: <...>                                       # Token/s，来源：<dataset>.json "Input Token Throughput".total
+      output_token_throughput: <...>                                      # Token/s，来源：<dataset>.json "Output Token Throughput".total
+      total_token_throughput: <...>                                       # Token/s，来源：<dataset>.json "Total Token Throughput".total
+      request_throughput: <...>                                           # Requests/s，来源：<dataset>.json "Request Throughput".total
+      total_requests: <...>                                               # 来源：<dataset>.json "Total Requests".total
+      success_requests: <...>                                             # 来源：<dataset>.json "Success Requests".total
+      failed_requests: <...>                                              # 来源：<dataset>.json "Failed Requests".total
+      benchmark_duration_s: <...>                                         # 秒；来源：<dataset>.json "Benchmark Duration".total（原生为 ms，入库 ÷1000）
+      concurrency: <...>                                                  # 实际平均并发，来源：<dataset>.json "Concurrency".total
+      max_concurrency: <...>                                              # 配置上限并发，来源：<dataset>.json "Max Concurrency".total
+      goodput: <...>                                                      # 派生值 [0, 1]（联合 SLO 达标请求占比）：联读 *_details.jsonl + db_data/*.db 逐请求计算，严禁由分位数推导
     thresholds:                                                           # [数值待样板回填]
       ttft_p99_ms: 2000
+      tpot_ms: 50
       itl_ms: 25
     verdict: pass
 
@@ -258,10 +261,13 @@ artifacts:
   artifact_base_url: <外部存储本次 run 目录 HTTPS URL>         # P1 为私仓 Release/内部存储；P2 为 OBS
   ci_log_url: null                                           # 可选；P1 人工跑填 null，P2 填 CI 日志 URL
   raw_log: run.log                                           # 以下均位于 artifact_base_url 下，不进 Git 仓库
-  tool_output: aisbench.json
-  details: aisbench_details.jsonl.gz                         # 强制 gzip，goodput 唯一计算源
+  tool_output: aisbench.json                                 # 对应 AISBench <dataset>.json（吞吐/请求计数摘要）
+  tool_csv: aisbench.csv                                     # 对应 AISBench <dataset>.csv（TTFT/TPOT/ITL/E2EL 分位数来源）
+  accuracy_summary: summary.csv                              # 可选；精度层跑 ais_bench -m all 时产出的 summary_*.csv
+  details: aisbench_details.jsonl.gz                         # 强制 gzip；推荐上传前内联展开逐请求时间戳/延迟，若保留原生 __db_ref__ 则须同传 details_db
+  details_db: null                                           # 可选（如 db_data/<hash>.db.gz）；当 details 未内联展开时必填，存 SQLite numpy_store 时间戳
   report_ctrf: report.ctrf.json                              # CTRF 标准化导出视图
-  report: null                                               # 可选可视化报告链接
+  report: plot.html                                          # 可选可视化报告链接（对应 AISBench <dataset>_plot.html）
 
 status_effect:                                               # [派生只读]
   promotes_to: supported
@@ -310,10 +316,20 @@ status_effect:                                               # [派生只读]
 
 ## 3. 验证方法与负载 Profile 基线
 
-### 3.1 工具链选型
+### 3.1 工具链选型与 AISBench 3.1 实测输出契约
 
-- **主力工具**：**AISBench**（`ais_bench_benchmark`）统一承担精度与性能压测，版本钉死实际发行版（当前基准 `v3.1-20261217-master`，P1 首跑时钉死具体 tag/commit）；`inference-perf` 作备选。
-- **`goodput` 计算契约**：AISBench 无原生 goodput 字段，必须基于落盘的逐请求明细 `aisbench_details.jsonl.gz` 逐条判断是否同时满足 `TTFT ≤ 阈值` 且 `ITL/TPOT ≤ 阈值`，**禁止从聚合分位数与成功请求数近似推算**。
+- **主力工具**：**AISBench**（`ais_bench_benchmark`，已在 Ascend A3 实测验证 `3.1.20261013`）统一承担精度与性能压测，每次运行钉死实际发行版本或 commit；`inference-perf` 作备选。
+- **性能双文件解析契约（实测对齐）**：
+  - **`<dataset>.json`**（吞吐、并发与请求计数）：键为带空格的 Title Case，值为 `{"total": ...}` 包装且字符串附带单位；解析器须剥离单位并统一口径——特别注意 `"Benchmark Duration".total` 原生单位为 **`ms`**，写入 `benchmark_duration_s` 时必须除以 `1000`。
+  - **`<dataset>.csv`**（延迟分位数来源，不在 `*.json` 中）：表头为 `Performance Parameters,Stage,Average,Min,Max,Median,P75,P90,P99,N`，包含 `E2EL`、`TTFT`、`TPOT`、`ITL`、`InputTokens`、`OutputTokens`、`OutputTokenThroughput`、`PrefillTokenThroughput`。
+  - **合成数据集配置约束**：使用 `SyntheticDataset` 的 `tokenid` 模式时，`TokenIdConfig.RequestSize` 为必填键。
+- **`goodput` 逐请求计算与归档契约（实测修正）**：
+  - AISBench 无原生 goodput 字段，且在 `3.1.x` 中 **`*_details.jsonl` 的 `time_points` 不再内联数组，而是存引用 `{"__db_ref__": <id>}` + `db_name: "<hash>.db"`**，真实逐 token 时间戳（`float64` `.npy` 二进制）存放在同级 `db_data/<db_name>` 的 SQLite `numpy_store(id, arr_blob)` 表中；
+  - 后处理脚本须联读 `*_details.jsonl` 与 `db_data/<db_name>`，逐条计算 `TTFT = (tp[1] - tp[0]) * 1000`、`TPOT = (tp[-1] - tp[1]) * 1000 / max(output_tokens - 1, 1)`、`E2EL = (tp[-1] - tp[0]) * 1000`（实测与 CSV 分位数完全一致），并按联合 SLO（`TTFT ≤ 阈值` 且 `TPOT/ITL ≤ 阈值`）统计达标占比作为 `goodput`，**严禁从聚合分位数与成功请求数近似推算**；
+  - 外部证据归档二选一：① 推荐在上传前由后处理脚本将逐请求延迟/时间戳内联展开写入自包含的 `aisbench_details.jsonl.gz`（免除复算时的 SQLite 依赖）；② 若保留原生 `*_details.jsonl` 格式，必须同步压缩归档 `details_db`（`db_data/<hash>.db.gz`）。
+- **精度输出归一化与数据集目录约束（实测对齐）**：
+  - `ais_bench -m all` 产出的 `summary_*.csv` 格式为 `dataset,version,metric,mode,<model_abbr>`，分值为 **百分制（`0–100`）**；写入 `record.yaml` 时统一除以 `100` 归一化为 `[0, 1]` 浮点，与 `model-card` 基线对齐；
+  - 使用本地子集运行 `GSM8KDataset` 时，目录内须同时具备 `train.jsonl` 与 `test.jsonl`（即便仅评测 `test` split，缺 `train.jsonl` 会导致数据集加载失败）。
 
 ### 3.2 首批命名负载 Profile
 
@@ -324,14 +340,15 @@ status_effect:                                               # [派生只读]
 
 ### 3.3 防误报冒烟、特性生效断言与薄预检
 
-1. **任务级冒烟防误报**：仅 `/v1/models` 响应、无实际推理请求、返回错误 JSON/空内容、`curl` 退出码为 0 均不算通过，必须校验真实的任务生成结果；页面须明示“冒烟通过不代表精度达标”。
+1. **任务级冒烟防误报**：仅 `/v1/models` 响应、无实际推理请求、返回错误 JSON/空内容、`curl` 退出码为 0 均不算通过，必须校验真实的任务生成结果；**针对默认开启思考模式（`<think>...</think>`）的模型（如 `Qwen3-8B`），过短的 `max_tokens`（如 `64`）会被思考内容耗尽并触发 `finish_reason: "length"`，冒烟模板须给足 `max_tokens`（如 `≥256`）或显式关闭思考模式，并同时校验正文与结束原因**；页面须明示“冒烟通过不代表精度达标”。
 2. **特性级生效断言**（“回答正确不证明特性在工作”）：
    - **PD 分离**：校验 Decode 侧外部 KV 命中率 / P→D 交接计数，而非仅看回答正确；
    - **KV 池化 / 分层**：校验池化命中或落层计数；
+   - **前缀缓存（`prefix_caching`）**：实测确认 vLLM-Ascend `/metrics` 暴露 `vllm:prefix_cache_queries_total`、`vllm:prefix_cache_hits_total` 与 `vllm:kv_cache_usage_perc`，可对重复前缀请求做前后快照 delta 断言；
    - **投机解码（`spec_decode`）**：复用 AISBench `--spec-decode`（对服务 Prometheus `/metrics` 做前后快照 delta 采接受率、接受长度与 draft 计数）；Motor PD 场景下须核实对接 Coordinator 聚合观测端口（默认 `:1027/metrics`）；
    - **KV 亲和（`kv_affinity`）**：Prometheus 前缀命中指标仅作辅助，须结合调度/路由日志确认亲和生效；
    - **服务限流（`rate_limit`）**：以超限返回 HTTP `429` 及 `X-RateLimit-*` 响应头为主要判据。
-3. **部署层薄预检**：将 `required_capabilities` 一一映射为部署层 capability check（如 `capability_rdma` 探针读 `sysfs` / `ibstat` / `hccn_tool`），缺能力即 fail-fast，不建设重型集群诊断工具。
+3. **部署层薄预检**：将 `required_capabilities` 一一映射为部署层 capability check，缺能力即 fail-fast，不建设重型集群诊断工具。**实测注意**：标准 `vllm-ascend` 容器内置 `npu-smi`，但**默认不含 `hccn_tool` 与 `ibstat`**（且部分驱动下 `npu-smi info -t board` 的 `Firmware Version` 返回 `NA`）；因此容器内基础探针以 `npu-smi` 为准，涉及 RDMA/HCCS 链路级探针（`sysfs` / `ibstat` / `hccn_tool`）的多机档位须在宿主机侧或具备对应工具挂载的环境中执行，避免因缺少二进制误报硬件不可用。
 
 ---
 
@@ -357,9 +374,9 @@ status_effect:                                               # [派生只读]
 | 四态 + `lifecycle.historical` | 实测/审计失败落入 `failed` 不与 `example` 混淆，版本过期由 `historical` 独立表达 |
 | 校验实现选型 **zod** | 与 P2 Astro + TypeScript 站点栈统一，直接复用 vLLM-Ascend 互锁校验模式 |
 
-### 5.2 P1 样板实跑待回填清单（仅 4 项）
+### 5.2 P1 样板实跑待回填清单（进展跟踪）
 
-1. **AISBench 输出口径对齐**：实跑 `DeepSeek-V4.1` 第一份 `aisbench.json`，锁定真实字段名、空响应统计归属及 `--spec-decode` 对接 Coordinator `:1027/metrics` 行为；
-2. **`agentic-multiturn` 执行参数**：选定 ShareGPT 或 MT-Bench，补全数据集切分、并发、时长与 warmup；
-3. **特性断言预期值与探针权限**：实测固化 `kv_affinity`、`rate_limit` 等断言输出及容器内 RDMA 探针权限；
-4. **及格线数值与基线**：回填 TTFT/ITL 阈值、精度偏差容忍度与 `accuracy_baseline`，第二模型试接入验证后定稿。
+1. **AISBench 输出口径对齐（部分已完成）**：已通过单机 A3 `Qwen3-8B` 实测锁定 AISBench `3.1.20261013` 的 `*.json` + `*.csv` 双文件结构、`*_details.jsonl` + `db_data/*.db`（SQLite `numpy_store`）`goodput` 反算路径及 `summary_*.csv` 百分制格式；**剩余待 `DeepSeek-V4.1` 多机实跑核对**：空响应在 `Failed Requests` vs `Success Requests` 中的统计归属，以及 `--spec-decode` 对接 Motor Coordinator `:1027/metrics` 行为；
+2. **`agentic-multiturn` 执行参数（待实跑）**：选定 ShareGPT 或 MT-Bench，补全数据集切分、并发、时长与 warmup；
+3. **特性断言预期值与探针权限（部分已完成）**：已核实标准 `vllm-ascend` 容器仅有 `npu-smi`（无 `hccn_tool`/`ibstat`）及 `vllm:prefix_cache_*` 指标名；**剩余待实跑**：固化 Motor PD 场景下 `kv_affinity`、`kv_pooling`、`rate_limit` 等断言输出及多机宿主机/容器侧 RDMA 探针执行方式；
+4. **及格线数值与基线（待实跑）**：回填 TTFT/TPOT/ITL 阈值、精度偏差容忍度与 `accuracy_baseline`，第二模型试接入验证后定稿。

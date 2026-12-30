@@ -23,7 +23,7 @@
 ### 1.2 必须补齐的 4 个工程空白
 
 1. **Git 仓库防膨胀**：四层结构化 `record.yaml` 比单行状态摘要重，不能每次回归都往主仓库新增永久目录；
-2. **逐请求大明细分离**：`goodput` 计算依赖 AISBench 逐请求明细 `aisbench_details.jsonl`（单次 10 min 压测可达 30–100 MB），必须强制 gzip 并只放外部存储；
+2. **逐请求大明细分离**：`goodput` 计算依赖 AISBench 3.1 的逐请求明细 `*_details.jsonl` 及其引用的时间戳数据库 `db_data/<hash>.db`（SQLite `numpy_store` 表；单次 10 min 压测原始体积可达 30–100 MB），必须强制 gzip（推荐后处理内联展开为单文件 `aisbench_details.jsonl.gz`，否则须同传 `db_data/*.db.gz`）且只放外部存储；
 3. **对象存储前缀与 TTL 契约**：按用途分前缀配置原生 Lifecycle 自动过期，避免存储成本失控；
 4. **验证记录前端分片**：四层 checks 与历史归档绝不塞进全量 `/models.json`，按模型/档位懒加载。
 
@@ -97,7 +97,7 @@ flowchart LR
 | 存储层 | 存放内容 | P1 私仓孵化期 | P2 正式上线期 |
 | --- | --- | --- | --- |
 | **层 1：Git 仓库**（唯一真相源） | `recipes/` 定义与工件、`verification/latest/`、`verification/releases/`、`verification/corrections.json` | 人工 PR 提交与回写 | 人工 PR（配方）+ CI Bot 自动回写（状态） |
-| **层 2：外部原始证据库** | `run.log`、`aisbench.json`/`.csv`、`aisbench_details.jsonl.gz`、`report.ctrf.json`、`plot.html` | **私仓 Release 附件或团队现有存储/制品库**（免新申请 OBS） | 独立 **S3 兼容对象存储（推荐华为云 OBS）**，配前缀 TTL 与脱敏 |
+| **层 2：外部原始证据库** | `run.log`、`aisbench.json`/`.csv`、`summary.csv`、`aisbench_details.jsonl.gz`（及未内联展开时的 `db_data/*.db.gz`）、`report.ctrf.json`、`plot.html` | **私仓 Release 附件或团队现有存储/制品库**（免新申请 OBS） | 独立 **S3 兼容对象存储（推荐华为云 OBS）**，配前缀 TTL 与脱敏 |
 | **层 3：CI 平台日志** | 流水线控制台日志 | 暂不使用（`ci_log_url` 填 `null`） | 随平台策略保留（30–90 天），关键失败摘录同步留证 |
 
 > **解耦设计**：Schema 与前端仅依赖 `record.yaml` 中的 `artifacts.artifact_base_url`（标准 HTTPS URL）。P1 使用轻托管，P2 切换至正式 OBS 时仅改上传目标，数据模型与站点代码零改动。
@@ -128,7 +128,7 @@ motor-recipes/
 **仓库硬约束（本地脚本 & CI 门禁）**：
 1. 每次常规重跑**只覆盖** `verification/latest/<recipe-id>/record.yaml`，不按 `run_id` 在主仓库无限新建目录；
 2. 仅主版本配套发布或样板定稿时归档至 `verification/releases/<valid_for_pairing>/`；
-3. 阻断提交 **> 512 KB** 的单文件，禁止提交 `*.jsonl`、`*.jsonl.gz`、`*.h5`、`*.log`、`*.tar` 等大产物。
+3. 阻断提交 **> 512 KB** 的单文件，禁止提交 `*.jsonl`、`*.jsonl.gz`、`*.db`、`*.db.gz`、`*.h5`、`*.log`、`*.tar` 等大产物或二进制数据库。
 
 ### 3.3 P2 对象存储（OBS）桶前缀、TTL 与安全边界
 
@@ -138,8 +138,9 @@ P2 正式接入对象存储与 CI/Nightly 时，按保留周期分前缀配置�
 obs://<bucket-name>/
 ├── exemplar/<valid_for_pairing>/<recipe-id>/<run-id>/   # TTL: 归档后 ≥ 365 天（或 2 年）
 │   ├── run.log / capability.log / smoke.log
-│   ├── aisbench.json / aisbench.csv
-│   ├── aisbench_details.jsonl.gz                        # 强制 gzip（体积降 5~8×）
+│   ├── aisbench.json / aisbench.csv / summary.csv
+│   ├── aisbench_details.jsonl.gz                        # 强制 gzip（体积降 5~8×；推荐内联展开时间戳）
+│   ├── db_data/<hash>.db.gz                             # 可选；保留原生 __db_ref__ 引用时同传
 │   ├── report.ctrf.json
 │   └── plot.html
 ├── release/<valid_for_pairing>/<recipe-id>/<run-id>/    # TTL: ≥ 365 天
