@@ -1,6 +1,25 @@
 import { z } from 'zod';
 
-export const HARDWARE_SERIES = ['A2', 'A3', '950'];
+export const HARDWARE_SERIES = ['A2', 'A3', '950DT', '950PR', '950PR-DT'];
+export const UPSTREAM_HARDWARE_PROFILES = [
+  'ascend_310p3',
+  'ascend_910b',
+  'ascend_910b3',
+  'ascend_910b4',
+  'ascend_910b4_1_4x',
+  'ascend_910c',
+  'ascend_950dt',
+  'ascend_950dt_8x',
+  'ascend_950pr',
+  'ascend_950pr_8x',
+];
+const SERIES_ALLOWED_UPSTREAM_PREFIXES = {
+  A2: ['ascend_910b'],
+  A3: ['ascend_910c'],
+  '950DT': ['ascend_950dt'],
+  '950PR': ['ascend_950pr'],
+  '950PR-DT': ['ascend_950pr', 'ascend_950dt'],
+};
 export const ENGINE_NAMES = ['motor', 'vllm-ascend', 'sglang'];
 export const MODES = ['agg', 'agg-multinode', 'pd-disagg', 'pd-hybrid'];
 export const ARTIFACT_TYPES = ['motor-json', 'vllm-serve', 'sglang'];
@@ -82,8 +101,8 @@ export const RecipeSchema = z
     id: z
       .string()
       .regex(
-        /^[a-z0-9._-]+\/(a2|a3|950)\/(motor|vllm-ascend|sglang)\/(agg|agg-multinode|pd-disagg|pd-hybrid)\/[a-z0-9._-]+$/,
-        'id must match <model>/<hardware>/<engine>/<mode>/<precision> in lowercase'
+        /^[a-z0-9._-]+\/(a2|a3|950dt|950pr|950pr-dt)\/(motor|vllm-ascend|sglang)\/(agg|agg-multinode|pd-disagg|pd-hybrid)\/[a-z0-9._-]+$/,
+        'id must match <model>/<hardware(a2|a3|950dt|950pr|950pr-dt)>/<engine>/<mode>/<precision> in lowercase'
       ),
     config_digest: Sha256Schema.optional(),
     model: z
@@ -110,6 +129,7 @@ export const RecipeSchema = z
         npu_count: z.number().int().positive(),
         interconnect: NonEmptyString,
         variant: NonEmptyString.optional(),
+        upstream_profile: z.enum(UPSTREAM_HARDWARE_PROFILES).optional(),
       })
       .strict(),
     engine: z
@@ -238,6 +258,19 @@ export const RecipeSchema = z
         path: ['recommended_reason'],
         message: 'recommended_reason must be a non-empty string when recommended is true',
       });
+    }
+
+    // Rule 4b: upstream_profile (when provided) must belong to the declared hardware.series family
+    if (recipe.hardware.upstream_profile) {
+      const allowedPrefixes = SERIES_ALLOWED_UPSTREAM_PREFIXES[recipe.hardware.series] ?? [];
+      const ok = allowedPrefixes.some((prefix) => recipe.hardware.upstream_profile.startsWith(prefix));
+      if (!ok) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['hardware', 'upstream_profile'],
+          message: `upstream_profile "${recipe.hardware.upstream_profile}" does not match hardware.series "${recipe.hardware.series}"`,
+        });
+      }
     }
   });
 

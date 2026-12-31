@@ -1,18 +1,20 @@
 # Motor-Recipes 站点负载与存储架构设计
 
-- **文档状态**：P0 评审版（已确认）
-- **适用阶段**：P1 私仓孵化（人工验证 + 轻托管）→ P2 正式上线（Astro SSG + OBS + CI/Nightly）
+- **文档状态**：P0 评审修订版（2026-12-31 修订：明确前端设计与技术栈自主选型、不照搬上游，保留静态分片与双层存储硬红线）
+- **适用阶段**：P1 私仓孵化（人工验证 + 轻托管）→ P2 正式上线（轻量 SSG + OBS + CI/Nightly）
 - **配套文档**：[01 · 总体定位与架构设计](./01-architecture-overview.md) ｜ [02 · Recipe 与验证记录 Schema 规范](./02-recipe-and-record-schema.md)
 
 ---
 
-## 1. 架构标杆与现状诊断
+## 1. 架构参照与自主选型原则
 
-站点与存储架构以 **vLLM-Ascend Recipes**（Astro 静态站 + React 交互岛屿 + Zod 校验 + 对象存储留证）为工业化标杆，复用其成熟骨架，并补齐大明细文件存储、Git 防膨胀与三层 JSON 分片能力。
+站点与存储架构坚持**“借鉴成熟静态载荷与双层留证红线，但网页前端设计与技术栈自主建设、不照抄上游”**：
+- **存储与载荷参照**：早期 `vllm-ascend-recipes`（静态托管 + 对象存储 OBS 留证）与新主干 `vllm-project/recipes`（构建期产出静态 JSON API）均证明，百级至数百级配方完全无需运行时数据库；
+- **前端不盲从照搬**：不为了凑“同栈”硬套早期独立站的 Astro 页面模板，也不照抄 `recipes.vllm.ai` 的 Next.js 重运行时前端（其聚焦单命令行参数拼接，而 Motor-Recipes 聚焦**生产集群典配 + 四层真机验证证据透视**，信息架构不同）。只要严守第 2 节的**静态预渲染、三层 JSON 分片与传输体积预算**，前端设计与构建工具按自身轻量化体验自主定夺。
 
-### 1.1 标杆实测 vs 当前 Demo 基线
+### 1.1 社区静态站实测参照 vs 当前 Demo 基线
 
-| 维度 | vLLM-Ascend Recipes（标杆实测） | 当前本地 Demo（现状实测） | 优化方向 |
+| 维度 | 社区静态配方站实测参照 | 当前本地 Demo（现状实测） | 演进方向 |
 | --- | --- | --- | --- |
 | 站点架构 | Astro SSG + React 岛屿，**零运行时 DB**，静态托管 | 单页原生前端（13 个 JS/CSS），无构建打包、无预渲染 | 演进为多页静态预渲染 + 按需挂载交互岛屿 |
 | 首页载荷 | HTML 40.6 KB + 共享 CSS 46 KB + **455 B JS（零框架）** | 首屏未压缩全量加载 **~268 KB**（含 90 KB PNG Logo、50 KB CSS、104 KB 全量逻辑 JS） | Logo 换 SVG；首页剥离配置器与特性规则 JS |
@@ -36,7 +38,7 @@
 ```mermaid
 flowchart LR
   Repo["Git 仓库 (recipes/ + verification/latest/)"] --> Validate["zod Schema 互锁校验"]
-  Validate --> Build["SSG 静态构建 (P2: Astro)"]
+  Validate --> Build["轻量 SSG 静态构建（零运行时 DB）"]
   Build --> Pages["静态 HTML（首页 / 目录 / 详情页预渲染）"]
   Build --> IndexAPI["/models.json（轻量全量索引）"]
   Build --> DetailAPI["/api/recipes/<model>.json & /api/verification/<id>.json"]
@@ -82,9 +84,9 @@ flowchart LR
   2. 将目录数据抽为静态 `/models.json`；
   3. 配置器逻辑（池化/调度/容错/命令生成模块）改为进入详情视图时动态 `import()`；
   4. 托管层开启 Brotli/Gzip，露出验证状态徽章与版本配套。
-- **P2（正式上线 · 完整对齐 vLLM-Ascend）**：
-  1. 迁至 **Astro + React 岛屿 + Zod**；
-  2. 落地多页预渲染、三层 JSON 分片、双语镜像回退与 PR 预览部署。
+- **P2（正式上线 · 轻量静态预渲染与规模化）**：
+  1. 落地多页静态预渲染（SSG）+ 按需轻量交互模块（前端视觉交互自主设计，构建栈可选轻量自研静态生成或 Astro 等无重运行时方案，不照抄上游重框架）；
+  2. 落地三层 JSON 分片、双语支持与 PR 预览部署。
 
 ---
 
@@ -120,8 +122,8 @@ motor-recipes/
 │   │       └── <model>/<hardware>/<engine>/<mode>/<precision>/
 │   │           └── record.yaml
 │   └── corrections.json                # 误报审计更正表（永久留痕）
-├── src/                                # 站点源码与 zod 校验器（P1 校验器 + Demo；P2 迁 Astro）
-│   └── lib/schema.ts                   # zod 单一契约
+├── src/                                # 站点源码与 zod 校验器
+│   └── lib/schema.mjs                  # zod 单一契约与互锁规则
 └── .github/ (或 .gitcode/)             # P2 接入：nightly 名单与 CI workflow
 ```
 
@@ -172,7 +174,7 @@ obs://<bucket-name>/
 
 | 编号 | 决策项 | 已确认结论 | 落地阶段 |
 | --- | --- | --- | --- |
-| **S1** | 站点技术栈与 Schema 校验 | **Astro + React 岛屿 + Zod**（与 vLLM-Ascend 同栈；P1 先用 zod 校验 + 现有 Demo 最小优化） | Zod：P1；Astro：P2 |
+| **S1** | 站点技术栈与 Schema 校验 | Schema 校验继续采用 **Zod**（已在 P1 落地，与前端框架解耦）；前端设计与技术栈**自主选型、不照抄上游**，P1 增量优化现有原生 ES 模块前端，P2 采用满足 §2.4 体积预算的轻量 SSG 预渲染 + 三层 JSON 分片 | Zod + 轻量改造：P1；SSG 预渲染：P2 |
 | **S2** | 原始证据托管与权限 | P1 私仓用 **Release 附件或团队现有存储/制品库**；P2 切 **OBS 公网只读（禁列桶）+ 写前脱敏** | 轻托管：P1；OBS：P2 |
 | **S3** | 明细压缩与 `nightly/` TTL | 上传前强制 **gzip**（`.jsonl.gz`）；P2 `nightly/` 默认 **30 天 TTL**（`exemplar/release/` ≥365 天） | 压缩：P1；TTL：P2 |
-| **S4** | CI 状态回写分支策略 | P1 人工 PR 提交；P2 初期参考 vLLM-Ascend 直推主分支，规模大后按需迁独立 `verification-data` 分支 | P2 |
+| **S4** | CI 状态回写分支策略 | P1 人工 PR 提交；P2 初期 CI Bot 直推主分支覆盖 `latest/`，规模扩大后按需迁独立 `verification-data` 分支 | P2 |

@@ -8,7 +8,7 @@ import YAML from 'yaml';
 import { RecipeSchema, RecordSchema } from '../../src/lib/schema.mjs';
 import { computeConfigDigest, formatPairing } from '../../src/lib/digest.mjs';
 import { deriveRecipeState, aggregateModelStatus, exportRecordToCtrf } from '../../src/lib/derive.mjs';
-import { validateRepo } from './validate.mjs';
+import { validateRepo, checkAscendArtifactSanity } from './validate.mjs';
 import { syncRepoState } from './sync-state.mjs';
 
 const SHA_A = 'sha256:' + 'a'.repeat(64);
@@ -184,10 +184,75 @@ function makeBaseRecord(recipe, configDigest, overrides = {}) {
     false
   );
 
-  // Rule 4: invalid hardware enum (A5 must map to 950)
+  // Rule 4: invalid hardware enum (A5 and bare 950 are rejected; 950DT / 950PR / 950PR-DT are valid)
   assert.equal(
     RecipeSchema.safeParse(
       makeBaseRecipe({ hardware: { series: 'A5', npu_count: 16, interconnect: 'UB' } })
+    ).success,
+    false
+  );
+  assert.equal(
+    RecipeSchema.safeParse(
+      makeBaseRecipe({
+        id: 'deepseek-v4.1-flash/950/motor/pd-disagg/w8a8',
+        hardware: { series: '950', npu_count: 16, interconnect: 'UB' },
+      })
+    ).success,
+    false
+  );
+  assert.equal(
+    RecipeSchema.safeParse(
+      makeBaseRecipe({
+        id: 'deepseek-v4.1-flash/950dt/motor/pd-disagg/w8a8',
+        hardware: {
+          series: '950DT',
+          npu_count: 16,
+          interconnect: 'UB',
+          upstream_profile: 'ascend_950dt_8x',
+        },
+      })
+    ).success,
+    true
+  );
+  assert.equal(
+    RecipeSchema.safeParse(
+      makeBaseRecipe({
+        id: 'deepseek-v4.1-flash/950pr/motor/pd-disagg/w8a8',
+        hardware: {
+          series: '950PR',
+          npu_count: 8,
+          interconnect: 'UB',
+          upstream_profile: 'ascend_950pr_8x',
+        },
+      })
+    ).success,
+    true
+  );
+  assert.equal(
+    RecipeSchema.safeParse(
+      makeBaseRecipe({
+        id: 'deepseek-v4.1-flash/950pr-dt/motor/pd-disagg/w8a8',
+        hardware: {
+          series: '950PR-DT',
+          npu_count: 16,
+          interconnect: 'UB',
+        },
+      })
+    ).success,
+    true
+  );
+  // Rule 4b: mismatched upstream_profile for declared hardware.series must fail
+  assert.equal(
+    RecipeSchema.safeParse(
+      makeBaseRecipe({
+        id: 'deepseek-v4.1-flash/950dt/motor/pd-disagg/w8a8',
+        hardware: {
+          series: '950DT',
+          npu_count: 16,
+          interconnect: 'UB',
+          upstream_profile: 'ascend_950pr_8x',
+        },
+      })
     ).success,
     false
   );
@@ -237,6 +302,51 @@ function makeBaseRecord(recipe, configDigest, overrides = {}) {
 
   const d3 = computeConfigDigest(r1, 'line1\nline2_changed\n');
   assert.notEqual(d1, d3, 'Digest must change when deploy artifact changes');
+
+  const rWithProfile = makeBaseRecipe({
+    hardware: { series: 'A3', npu_count: 32, interconnect: 'HCCS', upstream_profile: 'ascend_910c' },
+  });
+  const d4 = computeConfigDigest(rWithProfile, 'line1\nline2\n');
+  assert.notEqual(d1, d4, 'Digest must change when hardware.upstream_profile is added');
+
+  // Rule 10: Ascend deploy_artifact static sanity checks
+  const aggRecipe = makeBaseRecipe({
+    id: 'qwen3-8b/a3/vllm-ascend/agg/bf16',
+    mode: 'agg',
+    engine: { name: 'vllm-ascend' },
+    hardware: { series: 'A3', npu_count: 2, interconnect: 'HCCS' },
+    version_pairing: { vllm_ascend: '0.34.0', cann: '9.3.0' },
+    deploy_artifact: {
+      type: 'vllm-serve',
+      path: './deploy.yaml',
+      images: { engine: SHA_A, overlay: null },
+      required_capabilities: ['npu-smi'],
+    },
+  });
+  assert.equal(
+    checkAscendArtifactSanity(aggRecipe, 'tensor-parallel-size: 2\n', 'deploy.yaml').length,
+    0
+  );
+  assert.ok(
+    checkAscendArtifactSanity(aggRecipe, 'image: vllm/vllm-openai:v0.18.0\n', 'deploy.yaml').some((e) =>
+      e.includes('NVIDIA/CUDA')
+    )
+  );
+  assert.ok(
+    checkAscendArtifactSanity(aggRecipe, 'VLLM_ATTENTION_BACKEND=FLASHINFER\n', 'deploy.yaml').some((e) =>
+      e.includes('FLASHINFER')
+    )
+  );
+  assert.ok(
+    checkAscendArtifactSanity(aggRecipe, '%%CONFIG:spec_decode%%--flag%%/CONFIG:spec_decode%%\n', 'deploy.yaml').some(
+      (e) => e.includes('%%CONFIG')
+    )
+  );
+  assert.ok(
+    checkAscendArtifactSanity(aggRecipe, 'tensor-parallel-size: 4\n', 'deploy.yaml').some((e) =>
+      e.includes('exceeds hardware.npu_count')
+    )
+  );
 
   assert.equal(
     formatPairing({ motor: '3.2.0', vllm_ascend: '0.30.0', cann: '9.3.0' }, 'motor'),

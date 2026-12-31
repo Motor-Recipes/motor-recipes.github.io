@@ -29,6 +29,9 @@ export function computeConfigDigest(recipe, deployArtifactContent) {
       interconnect: recipe.hardware.interconnect,
       npu_count: recipe.hardware.npu_count,
       series: recipe.hardware.series,
+      ...(recipe.hardware.upstream_profile
+        ? { upstream_profile: recipe.hardware.upstream_profile }
+        : {}),
       ...(recipe.hardware.variant ? { variant: recipe.hardware.variant } : {}),
     },
     images: {

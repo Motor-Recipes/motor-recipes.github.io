@@ -1,6 +1,6 @@
 # Recipe 与验证记录 Schema 规范
 
-- **文档状态**：P0 评审版（结构与规则已冻结；AISBench 3.1 输出结构、逐请求 `goodput` 数据源与单机探针口径已按 A3 `Qwen3-8B` 实测对齐，阈值与 Motor 多机特性断言待 `DeepSeek-V4.1` 样板实测后回填）
+- **文档状态**：P0 评审修订版（2026-12-31 修订：950 系列拆分为 `950DT / 950PR / 950PR-DT`、对齐 `vllm-project/recipes` 新主干映射并废止 `%%CONFIG%%` 字符串宏；AISBench 3.1 输出结构、逐请求 `goodput` 数据源与单机探针口径已按 A3 `Qwen3-8B` 实测对齐）
 - **配套文档**：[01 · 总体定位与架构设计](./01-architecture-overview.md) ｜ [03 · 站点负载与存储架构设计](./03-site-and-storage.md)
 
 ---
@@ -37,9 +37,10 @@ model:
       {}
 
 hardware:
-  series: A3                                                 # [档位级] 枚举：A2 | A3 | 950（950DT 作变体注记）
+  series: A3                                                 # [档位级] 枚举：A2 | A3 | 950DT | 950PR | 950PR-DT
   npu_count: 32                                              # 如 1P1D × 16 卡
   interconnect: HCCS                                         # HCCS | RoCE | UB 等拓扑描述
+  upstream_profile: ascend_910c                              # [可选] 对应 vllm-project/recipes taxonomy.yaml 的硬件 ID（异构可省）
 
 engine:
   name: motor                                                # [档位级] 枚举：motor | vllm-ascend | sglang
@@ -97,7 +98,10 @@ lifecycle:                                                   # [派生只读]
 
 - **v1 冻结枚举**：`agg`（单机聚合）｜ `agg-multinode`（多机聚合/跨节点 TP）｜ `pd-disagg`（PD 分离）｜ `pd-hybrid`（PD 混部）
 - **v2 预留**：`epd-disagg`（多模态 EPD 分离，当前暂缓）
-- **硬件统一口径**：`hardware.series` 枚举为 `A2 | A3 | 950`（历史目录中的 `A5` 映射为 `950`，`950DT` 作变体注记）。
+- **硬件统一口径（强制拆开 950DT 与 950PR）**：
+  - `hardware.series` 冻结枚举为 **`A2 | A3 | 950DT | 950PR | 950PR-DT`**（五维键 `id` 与目录路径段对应小写 `a2 | a3 | 950dt | 950pr | 950pr-dt`），**禁止使用模糊笼统的 `A5` 或裸 `950`**；
+  - `950DT`（算力型，如 8×96 GB HBM）与 `950PR`（容量/高带宽型，如 1/8×128 GB HiBL）显存容量、带宽与并行切分完全不同，必须独立成档；当 Prefill/Encode 采用 `950DT`、Decode 采用 `950PR` 组成异构分离部署时，标记为 `950PR-DT`；
+  - 可选字段 `hardware.upstream_profile` 用于关联上游 `vllm-project/recipes/taxonomy.yaml` 精确硬件 ID（如 `ascend_910b`、`ascend_910b4`、`ascend_910c`、`ascend_950dt`、`ascend_950dt_8x`、`ascend_950pr`、`ascend_950pr_8x`、`ascend_310p3`）。
 
 | 既有配方形态 | 映射目标 |
 | --- | --- |
@@ -111,17 +115,17 @@ lifecycle:                                                   # [派生只读]
 
 `features_enabled`、`constraints` 及特性级验证 check 均只允许引用下列规范名；其余 Motor 特性（如动态分桶、容器快照、D2D 权重加载、DP 域缩容、ScaleP2D、引擎快恢、自动扩缩容、虚推探针、链路追踪、数据混淆等）预留按需增补。
 
-| 规范名 | Motor 既有配置 ID | vLLM-Ascend YAML Key | 说明 |
+| 规范名 | Motor 既有配置 ID | `vllm-project/recipes` 上游对应项 | 说明 |
 | --- | --- | --- | --- |
-| `kv_affinity` | `affinity` | — | KV 亲和路由（vLLM 引擎下联动 Render） |
-| `rate_limit` | `limit` | — | 入口服务限流（超限返回 HTTP 429） |
-| `ha_failover` | `standby` | — | Controller / Coordinator 主备倒换 |
-| `spec_decode` | —（引擎能力） | `spec_decoding` | 投机解码（MTP / Draft） |
-| `kv_pooling` | `pool` | — | KV Cache 池化（backend 支持 memcache / mooncake / yuanrong / ucm） |
-| `kv_tiering` | `pool`（`backend=ucm`） | — | KV 多级分层存储（仅 UCM 含 Cache + POSIX 分层） |
-| `kv_migration` | `migration` | — | 故障重配置或缩容前 KV 迁移（依赖 `kv_pooling` 且限 memcache） |
-| `prefix_caching` | — | `prefix_caching` | 引擎级前缀缓存 |
-| `async_scheduling` | — | `async_scheduling` | 异步调度 |
+| `kv_affinity` | `affinity` | —（Motor 生产编排独占） | KV 亲和路由（vLLM 引擎下联动 Render） |
+| `rate_limit` | `limit` | —（Motor 生产编排独占） | 入口服务限流（超限返回 HTTP 429） |
+| `ha_failover` | `standby` | —（Motor 生产编排独占） | Controller / Coordinator 主备倒换 |
+| `spec_decode` | —（引擎能力） | `features.spec_decoding` | 投机解码（MTP / Draft / DSpark） |
+| `kv_pooling` | `pool` | `kv_offload: ascend_store_mooncake \| ascend_store_memcache` | KV Cache 池化（Motor 另覆盖 `yuanrong` / `ucm`） |
+| `kv_tiering` | `pool`（`backend=ucm`） | —（Motor 生产编排独占） | KV 多级分层存储（UCM Cache + POSIX 分层） |
+| `kv_migration` | `migration` | —（Motor 生产编排独占） | 故障重配置或缩容前 KV 迁移（依赖 `kv_pooling` 且限 memcache） |
+| `prefix_caching` | — | `--enable-prefix-caching` | 引擎级前缀缓存 |
+| `async_scheduling` | — | `--async-scheduling` | 异步调度 |
 
 **已知典型互斥约束**（写入对应档位的 `constraints`）：
 - 容器快照与 `kv_pooling` / DP 域缩容 / 引擎快恢 / D2D 权重加载互斥；
@@ -133,7 +137,7 @@ lifecycle:                                                   # [派生只读]
 
 - **`config_digest`（顶层字段）**：
   - 计算公式：`sha256(RFC 8785 JCS(入参对象))`
-  - **入参范围**：`deploy_artifact` 实际内容 + `features_enabled` + `images`（含 `engine` 与 `overlay`）+ `version_pairing` + `model.weights.{revision, quant}` + `hardware.{series, npu_count, interconnect}` + `required_capabilities` + `constraints`。
+  - **入参范围**：`deploy_artifact` 实际内容 + `features_enabled` + `images`（含 `engine` 与 `overlay`）+ `version_pairing` + `model.weights.{revision, quant}` + `hardware.{series, npu_count, interconnect, variant?, upstream_profile?}` + `required_capabilities` + `constraints`。
   - **确定性要求**：序列化严格遵循 **RFC 8785 (JCS)**；集合类数组（`features_enabled`、`required_capabilities`）计算前按字典序排序并去重；修改任一入参即产生新指纹，旧验证记录自动失效。
 - **`valid_for_pairing`**：
   - 标准格式：`motor<ver>+vllm-ascend<ver>+cann<ver>`（如 `motor3.2.0+vllm-ascend0.30.0+cann9.2.1`）；
@@ -151,7 +155,8 @@ lifecycle:                                                   # [派生只读]
 6. `deploy_artifact.type` 与 `engine.name` 匹配；`config_digest` 由工具自动计算，手写拒绝；
 7. `verification.*` 与 `lifecycle.historical` 为派生只读字段，手写拒绝；
 8. `recommended === true` 时必须提供非空 `recommended_reason`；
-9. `images.overlay` 键必须存在，无附加层统一填 `null`（禁止省略该键，防止跨语言哈希漂移）。
+9. `images.overlay` 键必须存在，无附加层统一填 `null`（禁止省略该键，防止跨语言哈希漂移）；
+10. **昇腾部署工件静态防呆**（吸收上游 `ascend-checks.mjs` 核心规则）：`deploy_artifact` 内容禁止混入已知 NVIDIA/CUDA 默认镜像（如 `vllm/vllm-openai:`、`nvcr.io/nvidia/`）、CUDA wheel 索引、`VLLM_USE_DEEP_GEMM` / `VLLM_DEEP_GEMM_WARMUP`、残留 `FLASHINFER` 后端，或旧独立仓的 `%%CONFIG:...%%` 字符串条件宏；单机模式（`mode === 'agg'`）下并行度乘积（`TP × DP × PP`）不得超过 `hardware.npu_count`。
 
 ---
 
@@ -354,10 +359,11 @@ status_effect:                                               # [派生只读]
 
 ## 4. 存量配方迁移与信任降级规则
 
-将既有 vLLM-Ascend YAML 或 Motor 典配迁入本体系时，遵守统一映射与降级红线：
-- **状态一律降级不继承**：外部标注的 `verified` / `experimental` 属于贡献者声明，无四层结构化记录支撑，迁入后一律记为 `untested` 或 `example`，经本体系重验后才可晋级 `supported`；
+参考上游 `vllm-project/vllm-ascend/recipes/`（`overlays/` + `models/`）或既有 MindIE Motor `model_configs/` 典配迁入本体系时，遵守统一映射与降级红线：
+- **源头以新主干为准**：引擎层参数参考 `vllm-project/vllm-ascend/recipes/` 的最新 overlay，不再从已停滞的早期独立仓迁移；历史目录中的 `A5` / 裸 `950` 必须按实际硬件核实拆分为 `950DT`、`950PR` 或 `950PR-DT`；
+- **状态一律降级不继承**：上游标注的 `verified` / `supported` 仅经过 CPU 静态校验与贡献者人工声明，无本体系四层真机结构化记录支撑，迁入后一律记为 `untested` 或 `example`，经真机重验后才可晋级 `supported`；
 - **旧文档性能/精度数字只作参考**：缺少数据集版本、样本数与 `eval_config_digest` 的历史数字不参与自动判定；
-- **模板语法对齐**：沿用 `%%CONFIG:key%%...%%/CONFIG:key%%` 特性开关与 `{{name}}` 占位符语法，配合渲染护栏（占位符不给默认值、拒绝残留占位符与未知参数）。
+- **结构化工件、废止字符串宏**：采用结构化部署工件（Motor JSON / YAML 或规范化启动配置），不引入旧独立仓的 `%%CONFIG:key%%...%%/CONFIG:key%%` 字符串宏标记；由静态防呆门禁拦截残留占位符、未知参数与跨厂商环境变量泄漏。
 
 ---
 
@@ -372,7 +378,8 @@ status_effect:                                               # [派生只读]
 | `goodput` 强制由逐请求明细计算 | 聚合分位数无法数学推导联合 SLO 达标率；明细 gzip 存外部存储控制成本 |
 | `record.yaml` 为真相源、CTRF 作导出视图 | CTRF 缺少 `untested`、配置指纹与 `worst-first` 语义，不能替代主记录 |
 | 四态 + `lifecycle.historical` | 实测/审计失败落入 `failed` 不与 `example` 混淆，版本过期由 `historical` 独立表达 |
-| 校验实现选型 **zod** | 与 P2 Astro + TypeScript 站点栈统一，直接复用 vLLM-Ascend 互锁校验模式 |
+| 950 系列强制拆分为 `950DT / 950PR / 950PR-DT` | DT（96G HBM）与 PR（128G HiBL）显存与带宽差异巨大，且 Motor 存在 PR+DT 异构分离拓扑，笼统写 `950` 会导致切分与基线失真 |
+| 校验实现选型 **zod**（与前端技术栈解耦） | 单文件 `.superRefine()` 表达跨字段互锁直观紧凑、已在 P1 闭环落地，且可按需导出 JSON Schema 供编辑器补全，不绑定特定前端框架 |
 
 ### 5.2 P1 样板实跑待回填清单（进展跟踪）
 

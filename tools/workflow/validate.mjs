@@ -44,6 +44,60 @@ function parseYamlFile(filePath) {
   return YAML.parse(fs.readFileSync(filePath, 'utf8'));
 }
 
+function extractParallelInt(content, keys) {
+  for (const key of keys) {
+    const yamlMatch = content.match(new RegExp(`(?:^|\\n)\\s*["']?${key}["']?\\s*:\\s*(\\d+)\\b`, 'i'));
+    if (yamlMatch) return Number(yamlMatch[1]);
+    const flagMatch = content.match(new RegExp(`--${key}(?:=|\\s+)["']?(\\d+)\\b`, 'i'));
+    if (flagMatch) return Number(flagMatch[1]);
+  }
+  return 1;
+}
+
+/**
+ * Rule 10: Ascend deploy artifact static sanity checks (inspired by upstream ascend-checks.mjs)
+ */
+export function checkAscendArtifactSanity(recipe, artifactContent, relLabel) {
+  const issues = [];
+  if (/%%\/?CONFIG:/i.test(artifactContent)) {
+    issues.push(
+      `[ascend-check] ${relLabel}: legacy %%CONFIG:...%% string macro is forbidden in structured deploy_artifact`
+    );
+  }
+  if (/\bvllm\/vllm-openai\s*:/i.test(artifactContent) || /\bnvcr\.io\/nvidia\//i.test(artifactContent)) {
+    issues.push(
+      `[ascend-check] ${relLabel}: known NVIDIA/CUDA container image leaked into Ascend deploy_artifact`
+    );
+  }
+  if (/\bdownload\.pytorch\.org\/whl\/cu\d+/i.test(artifactContent)) {
+    issues.push(
+      `[ascend-check] ${relLabel}: CUDA PyTorch wheel index leaked into Ascend deploy_artifact`
+    );
+  }
+  if (/\bFLASHINFER\b/.test(artifactContent)) {
+    issues.push(
+      `[ascend-check] ${relLabel}: CUDA-only FLASHINFER backend leaked into Ascend deploy_artifact`
+    );
+  }
+  if (/\bVLLM_(?:USE_)?DEEP_GEMM(?:_WARMUP)?\b/.test(artifactContent)) {
+    issues.push(
+      `[ascend-check] ${relLabel}: CUDA-only DeepGEMM environment variable leaked into Ascend deploy_artifact`
+    );
+  }
+  if (recipe.mode === 'agg') {
+    const tp = extractParallelInt(artifactContent, ['tensor-parallel-size', 'tensor_parallel_size']);
+    const dp = extractParallelInt(artifactContent, ['data-parallel-size', 'data_parallel_size']);
+    const pp = extractParallelInt(artifactContent, ['pipeline-parallel-size', 'pipeline_parallel_size']);
+    const total = tp * dp * pp;
+    if (total > recipe.hardware.npu_count) {
+      issues.push(
+        `[ascend-check] ${relLabel}: single-node parallel size TP(${tp})×DP(${dp})×PP(${pp})=${total} exceeds hardware.npu_count (${recipe.hardware.npu_count})`
+      );
+    }
+  }
+  return issues;
+}
+
 export function validateRepo(rootDir) {
   const errors = [];
   const recipesDir = path.join(rootDir, 'recipes');
@@ -202,6 +256,13 @@ export function validateRepo(rootDir) {
 
     // Rule 6: config_digest must match computed RFC 8785 JCS digest
     const artifactContent = fs.readFileSync(artifactPath, 'utf8');
+    errors.push(
+      ...checkAscendArtifactSanity(
+        recipe,
+        artifactContent,
+        `recipes/${path.dirname(rel).split(path.sep).join('/')}/${recipe.deploy_artifact.path}`
+      )
+    );
     const expectedDigest = computeConfigDigest(recipe, artifactContent);
     if (recipe.config_digest !== expectedDigest) {
       errors.push(
