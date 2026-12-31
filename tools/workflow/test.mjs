@@ -449,11 +449,18 @@ function makeBaseRecord(recipe, configDigest, overrides = {}) {
     // Before sync, validate fails (missing config_digest & derived fields)
     assert.equal(validateRepo(tmp).ok, false);
 
-    // Sync writes derived state & models.json, then validate passes
+    // Sync writes derived state & 3-tier JSON shards, then validate passes
     const syncRes = syncRepoState(tmp, { writeModelsJson: true });
     assert.equal(syncRes.syncedRecipes, 1);
     assert.equal(syncRes.syncedRecords, 1);
+    assert.equal(syncRes.apiFilesWritten, 2);
     assert.ok(fs.existsSync(path.join(tmp, 'models.json')));
+    assert.ok(fs.existsSync(path.join(tmp, 'api', 'recipes', 'deepseek-v4.1-flash.json')));
+    assert.ok(
+      fs.existsSync(
+        path.join(tmp, 'api', 'verification', ...recipe.id.split('/')) + '.json'
+      )
+    );
 
     const valPass = validateRepo(tmp);
     assert.equal(valPass.ok, true, valPass.errors.join('\n'));

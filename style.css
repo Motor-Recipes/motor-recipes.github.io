@@ -455,3 +455,61 @@ main:has(#builder:not([hidden])),header:has(+ main #builder:not([hidden])) .bar{
   .brand{font-size:17px}
   nav{gap:19px}
 }
+/* Verification status & evidence drawer (P1) */
+.badge.failed{background:#fdecec;color:#b42318}
+.badge.untested{background:var(--soft);color:var(--muted)}
+.badge.hist{background:#f3ebff;color:#6938ef}
+.dark .badge.failed{background:#461a1c;color:#fda29b}
+.dark .badge.hist{background:#2d1f4e;color:#d6bbfb}
+#verified{margin:0 0 28px}
+#verifiedCatalog{margin:0 0 20px}
+.vHeading{margin-bottom:14px}
+.vApiLink{font-size:13px;color:var(--accent)}
+.vGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:16px}
+.vCard{border:1px solid var(--edge);border-radius:16px;padding:18px 20px;background:var(--paper);box-shadow:var(--shadow);display:grid;gap:12px}
+.vHead{display:flex;align-items:flex-start;gap:11px}
+.vHead .logo{width:30px;height:30px}
+.vHead>div:nth-child(2){min-width:0;flex:1}
+.vHead b{display:block;font-size:16px;line-height:1.3}
+.vKey{display:block;font-size:11.5px;color:var(--muted);font-family:Consolas,"Liberation Mono",monospace;overflow-wrap:anywhere;margin-top:2px}
+.vBadges{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.vMeta{display:flex;flex-wrap:wrap;gap:8px 14px;font-size:12.5px;color:var(--body)}
+.vMeta span{display:inline-flex;align-items:center;gap:5px}
+.vMeta svg{width:14px;height:14px;color:var(--accent)}
+.vPair{background:var(--soft);padding:1px 7px;border-radius:5px;font-family:Consolas,"Liberation Mono",monospace;font-size:11.5px}
+.vMetrics{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:10px 12px;border-radius:10px;background:var(--soft)}
+.vMetrics small{display:block;font-size:11px;color:var(--muted)}
+.vMetrics b{font-size:13.5px;font-variant-numeric:tabular-nums}
+.vFoot{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:10px;border-top:1px solid var(--line)}
+.vInspect{font-size:13px;font-weight:600;color:var(--accent);gap:4px}
+.vInspect:hover{text-decoration:underline}
+dialog.vDrawer{width:min(760px,94vw);max-height:88dvh;overflow:auto}
+.vDrawerHead{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;padding-right:34px;margin-bottom:12px}
+.vSummaryBar{display:flex;flex-wrap:wrap;gap:8px 16px;padding:10px 12px;border-radius:10px;background:var(--soft);font-size:12.5px;margin-bottom:14px}
+.vSummaryBar code,.vPhase code{font-family:Consolas,"Liberation Mono",monospace;font-size:12px}
+.vNotice{font-size:13px;padding:8px 12px;border-radius:8px;background:#fff4de;color:#8a4f06;margin-bottom:14px}
+.dark .vNotice{background:#3e3017;color:#ffcb7b}
+.vPhase{border-top:1px solid var(--line);padding:12px 0}
+.vPhaseHead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+.vPhaseHead h4{margin:0;font-size:14px;font-weight:650}
+.vPill{font-size:11px;font-weight:700;padding:2px 7px;border-radius:5px;letter-spacing:.3px}
+.vPill.pass{background:#e8faf2;color:#068460}
+.vPill.fail{background:#fdecec;color:#b42318}
+.vPill.untested{background:var(--soft);color:var(--muted)}
+.dark .vPill.pass{background:#143e37;color:#6ee7bb}
+.dark .vPill.fail{background:#461a1c;color:#fda29b}
+.vCheckList,.vIssues{list-style:none;padding:0;margin:0;display:grid;gap:7px}
+.vCheckList li{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px}
+.vCheckList li>span{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px}
+.vTable{width:100%;border-collapse:collapse;font-size:13px;margin-bottom:10px}
+.vTable th,.vTable td{text-align:right;padding:5px 8px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+.vTable th:first-child,.vTable td:first-child{text-align:left}
+.vKv{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12.5px;color:var(--body)}
+.vIssues li{font-size:13px;padding:8px 10px;border-radius:8px;background:var(--soft)}
+.vIssues p{margin:4px 0 0;font-size:12.5px;color:var(--body)}
+.vDetails{border-top:1px solid var(--line);padding-top:10px;margin-top:4px;font-size:13px}
+.vDetails summary{cursor:pointer;color:var(--accent);font-weight:550}
+.vDetails pre{margin:8px 0 0;padding:12px 14px;border-radius:9px;background:var(--soft);overflow:auto;font-size:12px;line-height:1.55}
+.vDrawerFoot{display:flex;gap:18px;padding-top:12px;margin-top:10px;border-top:1px solid var(--line);font-size:13px;color:var(--accent)}
+.vLoading{padding:24px 0;color:var(--muted);font-size:14px}
+

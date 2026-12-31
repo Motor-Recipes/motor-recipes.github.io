@@ -26,6 +26,9 @@ jobs:
       - name: Validate recipes, records, digests, derived state, and anti-bloat gate
         run: npm run recipe:validate
 
+      - name: Check static site payload and icon budgets
+        run: npm run site:budget
+
       - name: Run workflow unit & post-processor tests
         run: npm run workflow:test
 

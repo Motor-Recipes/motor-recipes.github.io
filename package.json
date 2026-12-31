@@ -8,8 +8,9 @@
     "site:check": "node tools/check.mjs",
     "recipe:validate": "node tools/workflow/validate.mjs",
     "recipe:sync": "node tools/workflow/sync-state.mjs",
+    "site:budget": "node tools/workflow/check-assets.mjs",
     "workflow:test": "node tools/workflow/test.mjs",
-    "check:all": "npm run recipe:validate && npm run workflow:test && npm run site:check"
+    "check:all": "npm run recipe:validate && npm run site:budget && npm run workflow:test && npm run site:check"
   },
   "dependencies": {
     "canonicalize": "^2.0.0",
