@@ -1,10 +1,10 @@
 {
   "schema_version": "0.3",
-  "generated_at": "2026-12-30T10:14:49.520Z",
   "models_status": {},
   "recipes": [
     {
       "id": "qwen3-8b/a3/vllm-ascend/agg/bf16",
+      "model_slug": "qwen3-8b",
       "model": "Qwen3-8B",
       "hardware": "A3",
       "npu_count": 2,
@@ -28,7 +28,9 @@
         "tpot_p99_ms": 53.7,
         "output_token_throughput": 147.0736,
         "goodput": 0.75
-      }
+      },
+      "recipe_api": "api/recipes/qwen3-8b.json",
+      "verification_api": "api/verification/qwen3-8b/a3/vllm-ascend/agg/bf16.json"
     }
   ]
 }

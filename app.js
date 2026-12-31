@@ -1,9 +1,33 @@
 import {recipes,commit} from './catalog.js';
-import {capacity,docs,script,source,steps,upstream} from './commands.js?v=4';
 import {icon,logo} from './ui-icons.js?v=2';
-import {groups,features,caches,context,reason,target,toggle,queryFor,setBackend,effective,effects,itemById,
-  deploymentModes,deploymentMode,baseRecipe} from './features.js?v=3';
-import {recovery} from './reliability.js';
+import {loadVerifiedIndex,matchVerifiedEntry,verifiedStatusBadge,renderVerifiedSection,openVerificationDrawer} from './verification.js?v=1';
+
+const upstream = 'https://gitcode.com/Ascend/MindIE-Motor';
+const FEATURE_COUNT_FALLBACK = 27;
+const npuCount = r => ['e','p','d','h'].reduce((sum,k)=>sum+r[k][0]*r[k][1]*r[k][2],0);
+
+let builderModsPromise;
+let capacity,docs,script,source,steps;
+let groups,features,caches,context,reason,target,toggle,queryFor,setBackend,effective,effects,itemById,deploymentModes,deploymentMode,baseRecipe;
+let recovery;
+let verifiedIndex = null;
+
+async function ensureBuilderMods() {
+  if (!builderModsPromise) {
+    builderModsPromise = Promise.all([
+      import('./commands.js?v=4'),
+      import('./features.js?v=3'),
+      import('./reliability.js'),
+    ]).then(([cmd, feat, rel]) => {
+      ({capacity,docs,script,source,steps} = cmd);
+      ({groups,features,caches,context,reason,target,toggle,queryFor,setBackend,effective,effects,itemById,
+        deploymentModes,deploymentMode,baseRecipe} = feat);
+      ({recovery} = rel);
+      $('matrix').href = docs + '/features/supported_features.md';
+    });
+  }
+  return builderModsPromise;
+}
 
 const $ = id => document.getElementById(id);
 const escape = text => text.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
@@ -12,9 +36,13 @@ let ctx;
 const defaults = recipes.find(r => r.path==='vllm/models/deepseek_v4.1_flash/A3');
 let current = defaults, platform = 'Kubernetes', params = {}, plan, selected = -1, raw, timer;
 const permalink = (recipe,mode='Kubernetes') => '#'+(mode==='Docker'?'docker/':'k8s/')+recipe.path;
-const status = r => r.ready
-  ? `<span class="badge" title="Marked complete in Motor documentation">${icon('checked')}Supported</span>`
-  : `<span class="badge sample" title="Example from model_configs">${icon('info')}Example</span>`;
+const status = r => {
+  const matched = matchVerifiedEntry(verifiedIndex, r);
+  if (matched) return verifiedStatusBadge(matched, icon);
+  return r.ready
+    ? `<span class="badge" title="Marked complete in Motor documentation">${icon('checked')}Supported</span>`
+    : `<span class="badge sample" title="Example from model_configs">${icon('info')}Example</span>`;
+};
 const link = (text,href) => `<a href="${href}" target="_blank" rel="noopener">${text}${icon('external')}</a>`;
 
 document.querySelectorAll('[data-i]').forEach(el => el.outerHTML = icon(el.dataset.i));
@@ -55,12 +83,28 @@ const docUrl=(i,r=current)=>docs+'/features/'+(r?.hw==='950'&&i.doc950?i.doc950:
 $('stats').innerHTML=[
   ['box',unique(recipes,'model').length,'models'],
   ['file',recipes.length,'recipes','#library'],
-  ['layers',features.length,'features','#features'],
+  ['layers',FEATURE_COUNT_FALLBACK,'features','#features'],
 ].map(([symbol,n,label,url])=>{
   const content=`${icon(symbol)}<b>${n}</b> ${label}`;
   return url?`<a href="${url}">${content}</a>`:`<button type="button" id="browse">${content}</button>`;
 }).join('');
 $('browse').onclick=()=>$('find').focus();
+
+function renderVerifiedBlocks() {
+  const html = renderVerifiedSection(verifiedIndex, icon, logo);
+  $('verified').innerHTML = html;
+  $('verified').hidden = !html;
+  $('verifiedCatalog').innerHTML = html;
+  $('verifiedCatalog').hidden = !html;
+}
+
+loadVerifiedIndex().then((idx) => {
+  verifiedIndex = idx;
+  if (!idx) return;
+  renderVerifiedBlocks();
+  if (!$('collection').hidden) library();
+  if (!$('builder').hidden && ctx) render();
+});
 
 const highlights = [
   {id:'affinity',name:'KV affinity scheduling',tag:'Route by prefix cache hits',
@@ -118,6 +162,7 @@ function modelList(search=''){
 }
 $('modelSearch').oninput=()=> $('models').innerHTML=modelList($('modelSearch').value);
 $('switchModel').onclick=()=>{
+  $('more').classList.remove('vDrawer');
   $('detail').innerHTML=`<h2>Choose a model</h2><div class="modelList">${modelList()}</div>`;
   $('more').showModal();
 };
@@ -189,7 +234,8 @@ function featureLink(item,r,mode){
 function compatible(item){
   return recipes.map(r=>[r,featureLink(item,r,'Kubernetes')]).filter(([,url])=>url);
 }
-function details(id){
+async function details(id){
+  await ensureBuilderMods();
   const item=itemById(id);
   const live=!$('builder').hidden;
   const active=live&&ctx.on.has(id);
@@ -197,6 +243,7 @@ function details(id){
   const guide=active&&item.apply?.(ctx)?.guide;
   const saved=live&&id==='standby'&&platform==='Docker'?{...item,doc:'../deployment/docker/ha.md'}:item;
   const available=compatible(item);
+  $('more').classList.remove('vDrawer');
   $('detail').innerHTML=`<h2>${item.label}</h2><p>${item.title} · ${item.desc}</p>
     ${note?`<p class="reason">${note}</p>`:''}${guide?`<p>${guide}</p>`:''}
     ${link('Open tutorial',docUrl(saved))}
@@ -204,7 +251,6 @@ function details(id){
     <div class="alternatives">${available.map(([r,url])=>`<a href="${url}"><b>${r.model}</b><span>Ascend ${r.hw} · ${r.engine} · ${template(r.feature)}</span>${icon('right')}</a>`).join('')}</div>`;
   $('more').showModal(); $('more').scrollTop=0;
 }
-$('matrix').href=docs+'/features/supported_features.md';
 function guideGroups(list){
   return list.map(([title,symbol,items])=>`<section class="panel">
     <h2>${icon(symbol)}${title} <small>${items.length}</small></h2>
@@ -274,7 +320,8 @@ document.addEventListener('click',e=>{
   if(a&&$('more').contains(a)&&!a.target) $('more').close();
   const b=e.target.closest('button');
   if(!b) return;
-  const {info,go,backend,toggle:id}=b.dataset;
+  const {info,go,backend,toggle:id,verifyId}=b.dataset;
+  if(verifyId) return openVerificationDrawer(verifyId, verifiedIndex, $('more'), $('detail'), icon);
   if(info) return details(info);
   if(go) return $(go).scrollIntoView({block:'start'});
   if(backend){
@@ -321,10 +368,15 @@ function render(){
   spec.textContent=['Ascend '+r.hw,r.engine,platform,plural(npu,'NPU')].join('  ·  ');
   $('name').append(spec);
   $('source').href=source(r);
+  const matchedVer = matchVerifiedEntry(verifiedIndex, r);
   $('meta').innerHTML=[
     ['chip',plural(npu,'NPU')],['network',layout],['layers',r.weights],
     ['file',r.context?Number(r.context).toLocaleString('en-US')+' tokens':null],
-  ].filter(([,t])=>t).map(([symbol,t])=>`<span>${icon(symbol)}${t}</span>`).join('');
+    matchedVer ? ['checked', matchedVer.valid_for_pairing] : null,
+  ].filter(Boolean).filter(([,t])=>t).map(([symbol,t])=>`<span>${icon(symbol)}${t}</span>`).join('');
+  if(matchedVer){
+    $('meta').insertAdjacentHTML('beforeend',`<button type="button" class="vInspect" data-verify-id="${escape(matchedVer.id)}">Verification evidence ${icon('right')}</button>`);
+  }
   if(r.feature!==deploymentMode(r)){
     const label=template(r.feature);
     $('meta').insertAdjacentHTML('beforeend',`<button type="button" id="clearVariant" title="Use standard recipe" aria-label="Remove ${label} and use standard recipe">${label}${icon('close')}</button>`);
@@ -465,7 +517,7 @@ function library() {
   $('count').textContent = results.length+' / '+recipes.length;
   $('cards').innerHTML=results.map(r=>`<a class="card" href="${permalink(r)}">
     <div>${logo(r.provider)}<b>${r.model}</b></div>
-    <p>Ascend ${r.hw} · ${r.engine} · ${capacity(r).npu} NPU</p>
+    <p>Ascend ${r.hw} · ${r.engine} · ${npuCount(r)} NPU</p>
     <div>${status(r)}${template(r.feature)}${icon('right')}</div></a>`).join('') || '<p>No matches. Try a different term or filter.</p>';
 }
 $('searchbar').oninput = library;
@@ -475,7 +527,7 @@ function hostLabel(label) {
     .replace('启动 KV 缓存池','Start KV store')
     .replace('（',' (').replace('）',')');
 }
-function route() {
+async function route() {
   expand(false);
   for(const d of document.querySelectorAll('dialog[open]')) d.close();
   const [fragment,q]=location.hash.slice(1).split('?');
@@ -490,15 +542,23 @@ function route() {
     else $(key).removeAttribute('aria-current');
   }
   if(r){
+    await ensureBuilderMods();
     current=r; params={};
     platform=mode==='docker'&&r.ready?'Docker':'Kubernetes';
     ctx=context(r,platform,q);
     $('modelSearch').value='';
     render();
     $('models').querySelector('[aria-current]')?.scrollIntoView({block:'nearest'});
-  } else if(page==='collection') library();
-  else if(page==='featurePage') featureIndex(focus);
-  else landing();
+  } else if(page==='collection') {
+    renderVerifiedBlocks();
+    library();
+  } else if(page==='featurePage') {
+    await ensureBuilderMods();
+    featureIndex(focus);
+  } else {
+    renderVerifiedBlocks();
+    landing();
+  }
   document.title=(r?r.model+' · ':page==='collection'?'All recipes · ':page==='featurePage'?(focus?.name||'Feature guide')+' · ':'')+'Motor Recipes';
   window.scrollTo(0,0);
 }

@@ -11,12 +11,12 @@
   <link rel="stylesheet" href="./style.css?v=4">
   <link rel="stylesheet" href="./glass.css?v=5">
   <script type="module" src="./glass.js?v=3"></script>
-  <script type="module" src="./app.js?v=6"></script>
+  <script type="module" src="./app.js?v=7"></script>
 </head>
 <body data-view="landing">
   <header>
     <div class="wrap bar">
-      <a href="./" class="brand" aria-label="Motor Recipes home"><img src="icons/mindie-motor-logo.png" alt="MindIE Motor" width="575" height="123"></a>
+      <a href="./" class="brand" aria-label="Motor Recipes home"><img src="icons/motor.svg?v=4" alt="" width="44" height="24"><span class="brand-text">MindIE <b>Motor</b></span></a>
       <nav aria-label="Main navigation">
         <a href="#" id="home">Models</a>
         <a href="#library" id="library">All recipes</a>
@@ -40,6 +40,7 @@
         </div>
       </div>
       <section id="highlights" aria-label="Featured Motor capabilities"></section>
+      <section id="verified" aria-label="Verified recipes" hidden></section>
       <div class="heading browser">
         <h2>Model providers <small id="matches" aria-live="polite"></small></h2>
         <div class="filters" id="filter">
@@ -128,6 +129,7 @@
         </div>
       </div>
       <p>Supported recipes are marked as complete in the Motor deployment guide. Repository examples need verification on your hardware.</p>
+      <div id="verifiedCatalog" hidden></div>
       <div id="cards"></div>
     </section>
     <footer><span><img src="icons/motor.svg?v=4" alt="" width="29" height="16">Motor Recipes</span><span id="version"></span></footer>

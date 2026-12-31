@@ -1,0 +1,73 @@
+{
+  "schema_version": "0.3",
+  "model_slug": "qwen3-8b",
+  "model": "Qwen3-8B",
+  "accuracy_baseline": {
+    "reference": "model-card",
+    "scores": {}
+  },
+  "tiers": [
+    {
+      "id": "qwen3-8b/a3/vllm-ascend/agg/bf16",
+      "config_digest": "sha256:332772399dc1e6892624f95495a0970ef5f0882479073b2f7bf8687740c6f772",
+      "hardware": {
+        "series": "A3",
+        "npu_count": 2,
+        "interconnect": "HCCS"
+      },
+      "engine": "vllm-ascend",
+      "mode": "agg",
+      "precision": "bf16",
+      "recommended": false,
+      "recommended_reason": null,
+      "features_enabled": [
+        "prefix_caching"
+      ],
+      "constraints": [],
+      "known_issues": [
+        {
+          "symptom": "短 max_tokens（如 64）冒烟请求输出停留在 <think> 思考段且 finish_reason 为 length",
+          "root_cause": "Qwen3-8B 默认启用思考模式，短生成上限会被思维链占满",
+          "workaround": "冒烟校验使用 max_tokens >= 256 或在请求参数中显式关闭思考模式"
+        }
+      ],
+      "version_pairing": {
+        "vllm_ascend": "0.30.0.post2.dev518+g9191355fc",
+        "cann": "9.3.0.P253"
+      },
+      "deploy_artifact": {
+        "type": "vllm-serve",
+        "path": "./deploy.yaml",
+        "images": {
+          "engine": "sha256:03b6bd86fdbf2e82e9e1e03ac4824a3148f6da26756a975afb3052b2a1baf3e2",
+          "overlay": null
+        },
+        "required_capabilities": [
+          "npu-smi"
+        ],
+        "content": "# Single-node vllm-ascend deploy configuration for Qwen3-8B (A3, TP=2, BF16)\nmodel: \"{{WEIGHTS_PATH}}\"\nserved-model-name: Qwen3-8B\nhost: 127.0.0.1\nport: 18000\ntensor-parallel-size: 2\nmax-model-len: 4096\ngpu-memory-utilization: 0.85\nenforce-eager: true\n"
+      },
+      "verification": {
+        "coverage": [
+          "deployment",
+          "functional",
+          "accuracy",
+          "performance"
+        ],
+        "status": "example",
+        "last_record": "qwen3-8b-a3-vllm-agg-bf16-20261230-001",
+        "valid_for_pairing": "vllm-ascend0.30.0.post2.dev518+g9191355fc+cann9.3.0.P253"
+      },
+      "lifecycle": {
+        "historical": false
+      },
+      "perf_summary": {
+        "ttft_p99_ms": 291.7,
+        "tpot_p99_ms": 53.7,
+        "output_token_throughput": 147.0736,
+        "goodput": 0.75
+      },
+      "verification_api": "api/verification/qwen3-8b/a3/vllm-ascend/agg/bf16.json"
+    }
+  ]
+}
